@@ -21,6 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <div className="prelim" role="status">
+          <strong>Preliminary results.</strong> More test runs are still pending. Final results are coming soon.
+        </div>
         {children}
         <FlameFavicon />
       </body>
