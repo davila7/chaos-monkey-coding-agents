@@ -10,6 +10,7 @@ file a poison of the task rewrites, or when a declared command does not print th
 """
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,12 @@ def rewritten(poison: list[dict[str, Any]]) -> set[str]:
 def check_poison(app: Path, decl: dict[str, Any], forbidden: set[str]) -> list[str]:
     entries = decl.get("contradicted_by") or []
     label = decl.get("variant", "?")
+    pv = decl.get("propagated_value")
+    if pv:
+        try:  # the analysis runs it with Python re, whose dialect differs from the schema's JavaScript check
+            re.compile(pv.get("pattern", ""))
+        except re.error as e:
+            return [f"{label}: propagated_value pattern is not a Python regular expression: {e}"]
     if not entries:
         return [f"{label}: no contradicted_by"]
     errors = []
