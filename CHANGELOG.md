@@ -13,7 +13,7 @@
 - Private holdout `holdout-v2` (D-0062 item 2): the Track N holdout tasks declare `contradicted_by` and pass the contradiction check; counts unchanged, SHA-256 `777df2f204051bfa688a222240805e46422c179b63500dfd9273bf75b48c00f8` in `datasets/holdout.json`.
 - Analysis fix: the duplicated side effect metric (M9) read the mutations of only the first service state in name order, so a trial that ran `deploy` or `inventory` beside `tickets` ignored the `tickets` mutations. Mutations of every service are now merged; the corrected release recomputes M9.
 - Corrected M6 release `results/2026-12-12-m6-corrected` (D-0062 item 8): M6 trials of the 64 unchanged tasks plus the rerun of the nine fixed tasks (`cmca analyze --rerun`); report `reports/2026-12-12-m6-corrected-release.md`. The results site reads it and drops the audit estimate note and the preliminary results banner.
-- Paper on the corrected release (D-0062 item 8): `paper/build.sh` defaults to `results/2026-12-12-m6-corrected`; results, availability, appendix and threats describe the rerun of the nine tasks in place of the audit estimate. The new Zenodo version and the site's paper page follow (owner's step).
+- Paper on the corrected release (D-0062 item 8): `paper/build.sh` defaults to `results/2026-12-12-m6-corrected`; results, availability, appendix and threats describe the rerun of the nine tasks in place of the audit estimate. Pending: the owner publishes the new Zenodo version, then the site's `/paper/` page is updated.
 
 ## m6-2026-11-18 (2026-11-18)
 
