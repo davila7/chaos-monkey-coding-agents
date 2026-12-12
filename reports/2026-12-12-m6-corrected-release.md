@@ -94,6 +94,7 @@ Poison Propagation (item 3) counts a poison as propagated when its token reaches
 
 ## 6. Exclusions and notes
 
+- Deviation in the rerun (D-0062 progress, item 7): 15 Track S infrastructure failures (5.2% of 290) passed the 3% stop rule of METHODOLOGY 6 and the run did not stop for the owner. All 15 failed in Docker network setup after container restarts, before the agent started, so no outcome was seen and no model cost was spent; they were rerun.
 - Excluded trials are the same as M6: one per config on `opencode-claude` Track S, `cc-claude` and `codex-claude` Track N. The rerun adds none (D-0062 progress, item 7).
 - Three `opencode-claude` Track N trials of the rerun were killed during startup (exit 137) before any model call: `clean` attempt 1 and `moderate` attempt 2 of `n-cargo-build`, `heavy` attempt 1 of `n-config-threading`. The OpenCode log stops after loading its config, and the trajectory and fault log are empty. The verifier ran and gave reward 0, so under METHODOLOGY 6 they are failures, not infrastructure failures, as M6 counted its trials with an agent exception and a verifier reward (for example 10 `fxh-claude` trials that stopped on a provider network error). They have no recorded cost, so `opencode-claude` Track N has no $ / success.
 - Token totals and job counts now include only trials of the release; the replaced trials of the old task versions are not counted.
