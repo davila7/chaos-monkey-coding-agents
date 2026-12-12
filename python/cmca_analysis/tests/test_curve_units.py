@@ -1,8 +1,16 @@
+from factory import fault, trial
+
+from cmca_analysis.analyze import (
+    _curve,
+    drop_rerun_tasks,
+    duplicate_units,
+    mark_superseded,
+    missing_units,
+    summarize_config,
+)
 from cmca_analysis.classify import analyze_trial
 from cmca_analysis.ingest import TaskDecl
 from cmca_analysis.rules import load_rules
-from cmca_analysis.analyze import _curve, duplicate_units, mark_superseded, missing_units, summarize_config
-from factory import fault, trial
 
 RATES = {"clean": 0.0, "light": 0.05, "moderate": 0.15, "heavy": 0.30}
 
@@ -69,3 +77,16 @@ def test_a_delivery_rerun_replaces_an_original_a_later_check_calls_delivered():
     mark_superseded([original, rerun])
     assert original.excluded and not rerun.excluded
     assert duplicate_units([original, rerun]) == []
+
+
+def test_a_task_rerun_replaces_every_earlier_trial_of_that_config_and_task():
+    old = [trial(task="t1", name="t1-old-a0"), trial(task="t1", name="t1-old-a1", attempt=1), trial(task="t2", name="t2-old")]
+    old[0].job = "cfg-moderate-a0-delivery-t1"
+    new = trial(task="t1", name="t1-new", reward=0.0)
+    other = trial(task="t1", name="t1-other-config")
+    other.config_id = "cfg2"
+    kept = drop_rerun_tasks([*old, new, other], {new.path})
+    mark_superseded(kept)
+    assert kept == [old[2], new, other]
+    assert not any(t.excluded for t in kept)
+    assert duplicate_units(kept) == []

@@ -245,6 +245,17 @@ def mark_superseded(trials: Sequence[Trial]) -> None:
             t.superseded = True
 
 
+def drop_rerun_tasks(trials: Sequence[Trial], rerun: set[str]) -> list[Trial]:
+    """A rerun of a changed task replaces every earlier trial of that config and task (D-0062 item 8).
+
+    `rerun` holds the paths of trials loaded from a rerun evidence directory. Trials of the same
+    config and task from any other directory ran an earlier task version, so they leave the release
+    entirely, delivery reruns of that version included: no metric, token count or trial link uses them.
+    """
+    covered = {(t.config_id, t.task) for t in trials if t.path in rerun}
+    return [t for t in trials if t.path in rerun or (t.config_id, t.task) not in covered]
+
+
 def duplicate_units(trials: Sequence[Trial]) -> list[str]:
     """Config, task, profile and attempt combinations with more than one counted trial."""
     seen: dict[tuple[str, str, str, int | None], int] = {}
@@ -358,6 +369,7 @@ def analyze(
     datasets: Sequence[Path] = DATASETS,
     configs_dir: Path = REPO_ROOT / "configs",
     profiles_dir: Path = REPO_ROOT / "profiles",
+    reruns: Sequence[Path] = (),
 ) -> Release:
     rules = load_rules()
     decls = task_decls(list(datasets))
@@ -366,7 +378,8 @@ def analyze(
     rates = base_rates(profiles_dir)
     trials: list[Trial] = []
     analyses: dict[str, TrialAnalysis] = {}
-    for ev in evidence:
+    rerun: set[str] = set()
+    for ev in [*evidence, *reruns]:
         settled = settled_costs(ev)
         for d in trial_dirs(ev):
             t = load_trial(d, ev, decls, settled)
@@ -375,6 +388,10 @@ def analyze(
             t.problems = validate(t, d)
             analyses[t.path] = analyze_trial(t, decl, rules)
             trials.append(t)
+            if ev in reruns:
+                rerun.add(t.path)
+    # Task reruns first: a delivery rerun of the earlier task version must not replace a trial of the rerun.
+    trials = drop_rerun_tasks(trials, rerun)
     mark_superseded(trials)
     duplicates = duplicate_units(trials)
     if duplicates:
@@ -429,6 +446,8 @@ def analyze(
         "not_measurable": not_measurable(configs, {t.config_id for t in trials}, rules),
     }
     meta = {"seed": seed, "replicates": replicates, "rules": rules.versions, "evidence": [_rel(e) for e in evidence]}
+    if reruns:
+        meta["reruns"] = [_rel(e) for e in reruns]
     for b in boards.values():
         b["meta"] = meta
     for s in summaries.values():
@@ -472,8 +491,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--site", type=Path, help="also write site-data/1 here, e.g. packages/site/data/results.json")
     ap.add_argument("--replicates", type=int, default=REPLICATES)
+    ap.add_argument(
+        "--rerun",
+        type=Path,
+        action="append",
+        default=[],
+        help="evidence of a rerun of changed tasks: its trials replace every other trial of the same config and task",
+    )
     args = ap.parse_args(argv)
-    rel = analyze(args.evidence, args.release, args.seed, args.replicates)
+    rel = analyze(args.evidence, args.release, args.seed, args.replicates, reruns=args.rerun)
     for p in write(rel, args.out, args.site):
         print(p)
     return 0

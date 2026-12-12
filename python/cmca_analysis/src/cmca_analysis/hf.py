@@ -14,7 +14,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from .analyze import load_configs, mark_superseded
+from .analyze import drop_rerun_tasks, load_configs, mark_superseded
 from .classify import analyze_trial
 from .ingest import DATASETS, REPO_ROOT, TaskDecl, load_trial, payload_texts, settled_costs, task_decls, trial_dirs
 from .metrics import dumps
@@ -48,14 +48,21 @@ def task_rows(datasets: tuple[Path, ...] | list[Path], used: set[str]) -> list[d
     return sorted(rows, key=lambda r: (r["track"], r["task_id"]))
 
 
-def trial_rows(release: str, evidence: list[Path], datasets: tuple[Path, ...] | list[Path], configs_dir: Path) -> list[dict[str, Any]]:
+def trial_rows(
+    release: str,
+    evidence: list[Path],
+    datasets: tuple[Path, ...] | list[Path],
+    configs_dir: Path,
+    reruns: list[Path] | None = None,
+) -> list[dict[str, Any]]:
     rules = load_rules()
     decls = task_decls(list(datasets))
     payloads = payload_texts()
     configs = load_configs(configs_dir)
     rows = []
     loaded = []
-    for ev in evidence:
+    rerun: set[str] = set()
+    for ev in [*evidence, *(reruns or [])]:
         settled = settled_costs(ev)
         for d in trial_dirs(ev):
             t = load_trial(d, ev, decls, settled)
@@ -64,6 +71,8 @@ def trial_rows(release: str, evidence: list[Path], datasets: tuple[Path, ...] | 
             t.problems = validate(t, d)
             an = analyze_trial(t, decl, rules)
             loaded.append(t)
+            if reruns and ev in reruns:
+                rerun.add(t.path)
             c = configs.get(t.config_id)
             poison = sum(1 for f in t.faults if f.type == "poison" and f.delivered)
             rows.append({
@@ -104,6 +113,9 @@ def trial_rows(release: str, evidence: list[Path], datasets: tuple[Path, ...] | 
                 "finished_at": t.finished_at,
                 "trial_path": t.path,
             })
+    kept = {id(t) for t in drop_rerun_tasks(loaded, rerun)}
+    rows = [r for r, t in zip(rows, loaded) if id(t) in kept]
+    loaded = [t for t in loaded if id(t) in kept]
     mark_superseded(loaded)
     for row, t in zip(rows, loaded):
         row["excluded"] = t.excluded
@@ -117,9 +129,12 @@ def jsonl(rows: list[dict[str, Any]]) -> str:
 def render(release: Path, datasets: tuple[Path, ...] | list[Path] = DATASETS, configs_dir: Path = REPO_ROOT / "configs") -> dict[str, str]:
     board = json.loads(next(iter(sorted(release.glob("*/board.json")))).read_text())
     evidence = [REPO_ROOT / e for e in board["meta"]["evidence"]]
-    trials = trial_rows(release.name, evidence, datasets, configs_dir)
+    reruns = [REPO_ROOT / e for e in board["meta"].get("reruns", [])]
+    trials = trial_rows(release.name, evidence, datasets, configs_dir, reruns)
     tasks = task_rows(datasets, {r["task_id"] for r in trials})
     meta = {"schema": SCHEMA, "release": release.name, "evidence": board["meta"]["evidence"], "tasks": len(tasks), "trials": len(trials)}
+    if reruns:
+        meta["reruns"] = board["meta"]["reruns"]
     return {"tasks.jsonl": jsonl(tasks), "trials.jsonl": jsonl(trials), "meta.json": dumps(meta)}
 
 
