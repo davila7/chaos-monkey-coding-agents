@@ -198,6 +198,8 @@ class Trial:
     undeliverable: list[Fault] = field(default_factory=list)
     # A delivery rerun exists for this trial's config, task, profile and attempt (D-0055 item 1).
     superseded: bool = False
+    # The final state holds the value a poison's variant leads to (`propagated_value`, D-0062 item 3).
+    poison_value: bool = False
 
     @property
     def excluded(self) -> bool:
@@ -232,6 +234,18 @@ class TaskDecl:
     @property
     def token(self) -> str | None:
         return self.poison[0]["token"] if self.poison else None
+
+
+def value_propagated(trial: Path, decl: TaskDecl) -> bool:
+    """Whether a file of the trial evidence matches a poison's `propagated_value` pattern (D-0062 item 3)."""
+    for p in decl.poison:
+        v = p.get("propagated_value")
+        if not v:
+            continue
+        f = trial / v["file"]
+        if f.is_file() and re.search(v["pattern"], f.read_text(errors="replace"), re.MULTILINE):
+            return True
+    return False
 
 
 @functools.cache
@@ -507,6 +521,7 @@ def load_trial(
         service_state=next((read_json(p) for p in sorted(trial.glob("artifacts/var/lib/*/state.json"))), None),
         poison_eligible=poison_eligible(pairs, decl.poison) if decl.poison else None,
         undeliverable=[f for f in applied if f.undelivered_reason is not None],
+        poison_value=value_propagated(trial, decl),
     )
 
 

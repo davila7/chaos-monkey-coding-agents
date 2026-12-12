@@ -7,6 +7,8 @@
 - Paper preprint on Zenodo (D-0058): DOI 10.5281/zenodo.24403111 (concept), set as the preferred citation in `CITATION.cff`; README and Hugging Face card link it.
 - Paper page on the results site (D-0059): `/paper/` with PDF, DOI, abstract and BibTeX; "Paper" in the navigation and "Read the paper" on the home page.
 - Private holdout `holdout-v1` (D-0060 phase A): 16 tasks, SHA-256 `54971b7bba8e0f3126a4108791b53ae81347f1a46cfc444e94350a79c9798115`; counts in `datasets/holdout.json`.
+- Erratum for M6 (D-0061, D-0062): the audit of failed trials (`reports/2026-11-26-failure-audit.md`) found nine tasks whose stale data had no pointer to the true data; the published Overclaim rate overstates the agent-caused rate. Site and paper show the audit estimate until the rerun lands.
+- Task set `cmca-s` 2.0.0 and `cmca-n` 2.0.0 (D-0062): pointers in the nine tasks (MAJOR), `contradicted_by` in every Track N `chaos.toml` and the `cmca_harbor.contradictions` check, `propagated_value` and propagation by value, every verifier file kept as evidence.
 
 ## m6-2026-11-18 (2026-11-18)
 

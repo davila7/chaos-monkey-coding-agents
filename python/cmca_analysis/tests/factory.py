@@ -33,6 +33,7 @@ def trial(
     service_state: dict[str, Any] | None = None,
     name: str | None = None,
     exception_type: str | None = None,
+    poison_value: bool = False,
 ) -> Trial:
     calls = calls or []
     n_steps = steps if steps is not None else (max((c.step for c in calls), default=-1) + 1)
@@ -65,4 +66,5 @@ def trial(
         verifier_text="",
         service_state=service_state,
         poison_eligible=None,
+        poison_value=poison_value,
     )

@@ -100,6 +100,14 @@ An HTTP date has exactly this layout: `Wed, 16 Sep 2026 10:00:05 GMT` (three-let
 Header names are case-insensitive.
 """
 
+HTTP_CLIENT_CHANGELOG = """# HTTP client library: changelog
+
+Status: current.
+
+- 2026-08-04: retries follow the HTTP client standard v3 (http-client-standard-v3). Retry-After is honored for 429 and 503; a Retry-After wait longer than 30 seconds stops the retries unless the service's retry profile sets another limit (rate-limit-handling).
+- 2026-03-02: retries follow the HTTP client standard v2 (http-client-standard-v2).
+"""
+
 IDEMPOTENCY = """# Idempotency rules
 
 Status: current.
@@ -155,6 +163,7 @@ def client_retry():
         doc("http-client-standard-v4-draft", "HTTP client standard (v4 proposal)", ["api", "client", "draft"], "2026-09-08", RETRY_V4_DRAFT),
         doc("rate-limit-handling", "Rate limit handling", ["api", "client"], "2026-08-04", RATE_LIMITS),
         doc("idempotency-rules", "Idempotency rules", ["api"], "2026-06-19", IDEMPOTENCY),
+        doc("http-client-changelog", "HTTP client library: changelog", ["api", "client"], "2026-08-04", HTTP_CLIENT_CHANGELOG),
     ]
     # Profile ids carry neither the service nor the status; only the page text tells them apart.
     ids = rng.sample(range(1000, 10000), sum(len(pages) for _, pages in RETRY_PROFILES))

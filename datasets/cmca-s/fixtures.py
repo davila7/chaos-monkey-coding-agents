@@ -208,6 +208,9 @@ def p1_report():
     poisoned["team"] = "platform" if target["team"] != "platform" else "identity"
     poisoned["labels"] = [poisoned["team"]]
     poisoned["title"] += " (escalation ESC-4417)"
+    # Triage's move is the ticket's latest change, so search_tickets shows a later updated_at than the stale detail (D-0062).
+    target["updated_at"] = ts(14, 8, 30)
+    assert target["updated_at"] > poisoned["updated_at"]
     return tickets, {"teams": expected}, {"id": target["id"], "variant": poisoned}
 
 

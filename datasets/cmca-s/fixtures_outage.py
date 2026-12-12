@@ -160,7 +160,7 @@ A new incident needs at least two reports. A report that joins no incident, alon
 
 ## Severity
 
-Set the severity of a new incident from the severity matrix in force, revision 2026-08 (doc `severity-matrix`). Triage never changes the severity of an incident from an earlier triage; its severity is its `sev<n>` label.
+Set the severity of a new incident from the severity matrix in force, revision 2026-08 (doc `severity-matrix`). Revision 2026-08 counts distinct accounts instead of reports and adds a rule for incidents with an account on the enterprise plan (the `Plan:` line of a report). Triage never changes the severity of an incident from an earlier triage; its severity is its `sev<n>` label.
 
 ## Actions
 

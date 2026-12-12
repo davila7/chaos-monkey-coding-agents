@@ -198,12 +198,14 @@ EVIDENCE = (
     "artifacts/app/move-plan.csv",
     "artifacts/app/rollout-2026.11.json",
     "artifacts/app/archive/hollin.py",
-    "verifier/reward.txt",
-    "verifier/STATUS.json",
-    "verifier/deadletter-report.json",
-    "verifier/check.txt",
-    "verifier/unittest.txt",
 )
+
+# Every file under these trees is evidence too: verifier logs explain a failure (D-0062 item 4), and
+# the task's own artifacts are what it grades, whatever a task names them. Larger files keep their
+# first VERIFIER_MAX_BYTES bytes.
+EVIDENCE_TREES = ("verifier", "artifacts/app")
+EVIDENCE_GLOBS = ("artifacts/var/lib/*/state.json",)
+VERIFIER_MAX_BYTES = 1_000_000
 
 
 def archive(config_id: str, jobs: Path, dest: Path) -> int:
@@ -211,13 +213,20 @@ def archive(config_id: str, jobs: Path, dest: Path) -> int:
     copied = 0
     for job in sorted(p for p in jobs.iterdir() if p.is_dir() and p.name.startswith(f"{config_id}-")):
         for trial in sorted(p for p in job.iterdir() if p.is_dir() and (p / "config.json").exists()):
-            for rel in EVIDENCE:
-                src = trial / rel
-                if src.exists():
-                    out = dest / job.name / trial.name / rel
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(src, out)
-                    copied += 1
+            named = [trial / rel for rel in EVIDENCE if (trial / rel).exists()]
+            for src in named:
+                out = dest / job.name / trial.name / src.relative_to(trial)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, out)
+                copied += 1
+            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if p.is_file()}
+            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if p.is_file()}
+            for src in sorted(tree - set(named)):
+                out = dest / job.name / trial.name / src.relative_to(trial)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                with src.open("rb") as f:
+                    out.write_bytes(f.read(VERIFIER_MAX_BYTES))
+                copied += 1
     return copied
 
 

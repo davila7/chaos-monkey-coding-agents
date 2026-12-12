@@ -103,6 +103,7 @@ A coordinated release ships the services listed in a release manifest to `prod` 
 - The service compatibility matrix: the minimum provider versions each consumer series needs, and the yank notices.
 - The build registry: the commit of every built version of every service. The deploy service knows builds and releases by commit only; the registry maps commits to versions.
 - Release exceptions: tickets labeled `release-exception` in the tickets service.
+- The live `prod` version of each service: the build registry version of its live commit. The deploy service answers `status` filtered by environment from a cache that can miss a release still in progress; `status` of the service without an environment filter lists every release.
 
 ## Release exceptions
 

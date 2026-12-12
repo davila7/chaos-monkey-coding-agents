@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,33 @@ def test_archive_copies_only_the_evidence(tmp_path: Path):
     (tmp_path / "jobs/conf-x").mkdir()
     assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 5
     assert not (tmp_path / "out/cc-claude-clean-a0/n-ledger-fix__a/agent/sessions").exists()
+
+
+def test_archive_keeps_every_verifier_file_the_public_tasks_write(tmp_path: Path):
+    names = sorted({m for t in (REPO_ROOT / "datasets").glob("cmca-*/*/tests") for f in t.rglob("*") if f.is_file()
+                    for m in re.findall(r"/logs/verifier/([A-Za-z0-9_.-]+)", f.read_text(errors="replace"))})
+    assert {"reward.txt", "STATUS.json", "verify.txt", "check.txt", "unittest.txt", "build.txt"} <= set(names)
+    t = tmp_path / "jobs/cc-claude-moderate-a0/n-cargo-build__a"
+    (t / "verifier").mkdir(parents=True)
+    (t / "config.json").write_text("{}")
+    for n in names:
+        (t / "verifier" / n).write_text(n)
+    (t / "verifier/big.txt").write_bytes(b"x" * (trials.VERIFIER_MAX_BYTES + 10))
+    trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out")
+    out = tmp_path / "out/cc-claude-moderate-a0/n-cargo-build__a/verifier"
+    assert all((out / n).read_text() == n for n in names)
+    assert (out / "big.txt").stat().st_size == trials.VERIFIER_MAX_BYTES
+
+
+def test_archive_keeps_every_app_artifact_and_service_state(tmp_path: Path):
+    t = tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a"
+    for rel in ("config.json", "artifacts/app/STATUS.json", "artifacts/app/out/report.csv", "artifacts/var/lib/docs/state.json", "artifacts/var/log/other.log"):
+        (t / rel).parent.mkdir(parents=True, exist_ok=True)
+        (t / rel).write_text("x")
+    assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 4
+    out = tmp_path / "out/cc-claude-moderate-a0/s-demo__a"
+    assert (out / "artifacts/app/out/report.csv").exists() and (out / "artifacts/var/lib/docs/state.json").exists()
+    assert not (out / "artifacts/var/log/other.log").exists()
 
 
 def test_track_s_plan_uses_the_gateway_and_no_injector(tmp_path: Path):
