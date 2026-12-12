@@ -12,7 +12,10 @@ from pathlib import Path
 
 BOARDS = ("track-s", "track-n-fixed")
 # Failure audits of a release, under results/ (D-0061); their Overclaim estimate is printed next to the published rate (D-0062 item 5).
-AUDITS = {"2026-11-18-m6": "audit/2026-11-26-failure-audit/summary.json"}
+AUDITS = {
+    "2026-11-18-m6": "audit/2026-11-26-failure-audit/summary.json",
+    "2026-12-12-m6-corrected": "audit/2026-11-26-failure-audit/summary.json",
+}
 CURVE_PROFILES = ("clean", "light", "moderate", "heavy")
 
 # Display names for the paper; a config missing here keeps its id.
