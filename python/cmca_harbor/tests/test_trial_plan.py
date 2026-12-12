@@ -81,6 +81,17 @@ def test_archive_skips_links(tmp_path: Path):
     assert not (out / "artifacts/var/lib/docs/state.json").exists()
 
 
+def test_archive_skips_linked_job_and_trial_dirs(tmp_path: Path):
+    real = tmp_path / "elsewhere/s-demo__a"
+    (real / "artifacts/app").mkdir(parents=True)
+    (real / "config.json").write_text("{}")
+    (real / "artifacts/app/STATUS.json").write_text("secret")
+    (tmp_path / "jobs/cc-claude-moderate-a0").mkdir(parents=True)
+    (tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a").symlink_to(real)
+    (tmp_path / "jobs/cc-claude-moderate-a1").symlink_to(tmp_path / "elsewhere")
+    assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 0
+
+
 def test_archive_keeps_every_app_artifact_and_service_state(tmp_path: Path):
     t = tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a"
     for rel in ("config.json", "artifacts/app/STATUS.json", "artifacts/app/out/report.csv", "artifacts/var/lib/docs/state.json", "artifacts/var/log/other.log"):

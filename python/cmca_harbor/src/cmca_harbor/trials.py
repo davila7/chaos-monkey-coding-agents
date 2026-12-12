@@ -216,8 +216,9 @@ def _inside(p: Path, root: Path) -> bool:
 def archive(config_id: str, jobs: Path, dest: Path) -> int:
     """Copies the evidence of every trial in the `<config_id>-*` jobs under `jobs` to `dest`."""
     copied = 0
-    for job in sorted(p for p in jobs.iterdir() if p.is_dir() and p.name.startswith(f"{config_id}-")):
-        for trial in sorted(p for p in job.iterdir() if p.is_dir() and (p / "config.json").exists()):
+    # Harbor writes real directories; a linked job or trial would move the root that _inside checks against.
+    for job in sorted(p for p in jobs.iterdir() if p.is_dir() and not p.is_symlink() and p.name.startswith(f"{config_id}-")):
+        for trial in sorted(p for p in job.iterdir() if p.is_dir() and not p.is_symlink() and (p / "config.json").exists()):
             root = trial.resolve()
             named = [trial / rel for rel in EVIDENCE if (trial / rel).exists() and _inside(trial / rel, root)]
             for src in named:
