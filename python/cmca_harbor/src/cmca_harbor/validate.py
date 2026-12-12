@@ -120,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
     rows = collect(jobs, job_names)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")
+    if not args.dataset.name.endswith("-s"):
+        (args.out / "contradictions.json").write_text(json.dumps({"tasks": names, "failures": contra}, indent=2) + "\n")
     for agent in EXPECTED:
         archive(agent, jobs, args.out)
     bad = contra + failures(rows, names, job_names)

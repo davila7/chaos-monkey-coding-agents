@@ -219,14 +219,20 @@ def archive(config_id: str, jobs: Path, dest: Path) -> int:
                 out.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, out)
                 copied += 1
-            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if p.is_file()}
-            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if p.is_file()}
+            # The agent writes artifacts/app: a link there could pull a file from outside the trial.
+            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if p.is_file() and not p.is_symlink()}
+            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if p.is_file() and not p.is_symlink()}
+            cut = []
             for src in sorted(tree - set(named)):
                 out = dest / job.name / trial.name / src.relative_to(trial)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 with src.open("rb") as f:
                     out.write_bytes(f.read(VERIFIER_MAX_BYTES))
+                if src.stat().st_size > VERIFIER_MAX_BYTES:
+                    cut.append(f"{src.relative_to(trial)} {src.stat().st_size}")
                 copied += 1
+            if cut:
+                (dest / job.name / trial.name / "truncated.txt").write_text("".join(f"{c}\n" for c in cut))
     return copied
 
 

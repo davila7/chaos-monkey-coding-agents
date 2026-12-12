@@ -2,7 +2,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-
 from cmca_harbor import contradictions
 from cmca_harbor.common import REPO_ROOT
 
@@ -31,6 +30,11 @@ def test_passes_when_another_file_holds_the_text(tmp_path: Path):
     ('contradicted_by = [{ file = "/app/missing.md", text = "x" }]\n', {"docs/rules.md": "rule\n"}, "does not exist"),
     ('contradicted_by = [{ file = "/app/lib.py", text = "def gone", absent = true }]\n', {"docs/rules.md": "r\n", "lib.py": "def gone(): pass\n"}, "holds"),
     ('contradicted_by = [{ command = "echo 41", text = "42" }]\n', {"docs/rules.md": "rule\n"}, "does not print"),
+    ('contradicted_by = [{ file = "/app/../etc/passwd", text = "root" }]\n', {"docs/rules.md": "rule\n"}, "not under /app"),
+    ('contradicted_by = [{ file = "/app/docs/a.md", txt = "x" }]\n', {"docs/rules.md": "rule\n", "docs/a.md": "x\n"}, "without text"),
+    ('contradicted_by = [{ text = "x" }]\n', {"docs/rules.md": "rule\n"}, "exactly one of"),
+    ('contradicted_by = [{ command = "echo x", text = "x", absent = true }]\n', {"docs/rules.md": "rule\n"}, "file entries only"),
+    ('contradicted_by = [{ file = "/app/x.md", text = "x" }]\n', {"docs/rules.md": "rule\n", "gen/build.py": "raise SystemExit('boom')\n"}, "boom"),
 ])
 def test_fails_without_a_contradiction(tmp_path: Path, chaos: str, files: dict[str, str], message: str):
     errors = contradictions.check_task(_task(tmp_path, chaos, files))

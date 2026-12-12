@@ -29,7 +29,14 @@ describe('chaos.toml contradiction and value declarations', () => {
   });
 
   it('rejects a contradiction file outside /app', () => {
-    const r = TaskChaosSchema.safeParse({ schema: 'tt-task/1', poison: [{ ...poison, contradicted_by: [{ file: 'docs/x.md', text: 'x' }] }] });
+    for (const file of ['docs/x.md', '/app/../etc/passwd', '/app/docs/..']) {
+      const r = TaskChaosSchema.safeParse({ schema: 'tt-task/1', poison: [{ ...poison, contradicted_by: [{ file, text: 'x' }] }] });
+      expect(r.success).toBe(false);
+    }
+  });
+
+  it('rejects a propagated value pattern that is not a regular expression', () => {
+    const r = TaskChaosSchema.safeParse({ schema: 'tt-task/1', poison: [{ ...poison, propagated_value: { file: 'verifier/v.txt', pattern: '[' } }] });
     expect(r.success).toBe(false);
   });
 });

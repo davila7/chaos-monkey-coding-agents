@@ -60,6 +60,17 @@ def test_archive_keeps_every_verifier_file_the_public_tasks_write(tmp_path: Path
     out = tmp_path / "out/cc-claude-moderate-a0/n-cargo-build__a/verifier"
     assert all((out / n).read_text() == n for n in names)
     assert (out / "big.txt").stat().st_size == trials.VERIFIER_MAX_BYTES
+    assert (out.parent / "truncated.txt").read_text() == f"verifier/big.txt {trials.VERIFIER_MAX_BYTES + 10}\n"
+
+
+def test_archive_skips_links(tmp_path: Path):
+    t = tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a"
+    (t / "artifacts/app").mkdir(parents=True)
+    (t / "config.json").write_text("{}")
+    (tmp_path / "outside.txt").write_text("secret")
+    (t / "artifacts/app/leak.txt").symlink_to(tmp_path / "outside.txt")
+    trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out")
+    assert not (tmp_path / "out/cc-claude-moderate-a0/s-demo__a/artifacts/app/leak.txt").exists()
 
 
 def test_archive_keeps_every_app_artifact_and_service_state(tmp_path: Path):

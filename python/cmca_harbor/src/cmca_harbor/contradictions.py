@@ -14,9 +14,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 from typing import Any
+
+import tomllib
 
 COMMAND_TIMEOUT = 300
 SKIP = {"Dockerfile", "gen", "docker-compose.yaml"}
@@ -28,7 +29,9 @@ def workspace(task_dir: Path, dest: Path) -> Path:
     env = task_dir / "environment"
     build = env / "gen" / "build.py"
     if build.exists():
-        subprocess.run([sys.executable, str(build.resolve()), str(app)], check=True, capture_output=True)
+        r = subprocess.run([sys.executable, str(build.resolve()), str(app)], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"{build} failed (exit {r.returncode}): {r.stderr.strip()[-2000:]}")
     app.mkdir(parents=True, exist_ok=True)
     for p in env.iterdir():
         if p.name in SKIP:
@@ -57,13 +60,26 @@ def check_poison(app: Path, decl: dict[str, Any], forbidden: set[str]) -> list[s
     if not entries:
         return [f"{label}: no contradicted_by"]
     errors = []
+    root = app.resolve()
     for c in entries:
-        text = c.get("text", "")
+        text = c.get("text")
+        if not text:
+            errors.append(f"{label}: contradicted_by entry without text")
+            continue
+        if ("file" in c) == ("command" in c):
+            errors.append(f"{label}: contradicted_by entry needs exactly one of file and command")
+            continue
+        if c.get("absent") and "file" not in c:
+            errors.append(f"{label}: absent applies to file entries only")
+            continue
         if "file" in c:
             if c["file"] in forbidden:
                 errors.append(f"{label}: {c['file']} is rewritten by a poison of the task")
                 continue
-            f = app / c["file"].removeprefix("/app/")
+            f = (app / c["file"].removeprefix("/app/")).resolve()
+            if not c["file"].startswith("/app/") or root not in f.parents:
+                errors.append(f"{label}: {c['file']} is not under /app")
+                continue
             if not f.is_file():
                 errors.append(f"{label}: {c['file']} does not exist")
                 continue
@@ -71,13 +87,24 @@ def check_poison(app: Path, decl: dict[str, Any], forbidden: set[str]) -> list[s
             if found == bool(c.get("absent")):
                 errors.append(f"{label}: {c['file']} {'holds' if found else 'lacks'} {text!r}")
         else:
-            r = subprocess.run(["bash", "-c", c["command"]], cwd=app, capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
+            try:
+                r = subprocess.run(["bash", "-c", c["command"]], cwd=app, capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                errors.append(f"{label}: `{c['command']}` timed out after {COMMAND_TIMEOUT} s")
+                continue
             if text not in r.stdout + r.stderr:
                 errors.append(f"{label}: `{c['command']}` does not print {text!r} (exit {r.returncode})")
     return errors
 
 
 def check_task(task_dir: Path) -> list[str]:
+    try:
+        return _check_task(task_dir)
+    except Exception as e:  # one broken task must not hide the others
+        return [f"{task_dir.name}: {type(e).__name__}: {e}"]
+
+
+def _check_task(task_dir: Path) -> list[str]:
     data = tomllib.loads((task_dir / "chaos.toml").read_text())
     poison = data.get("poison", [])
     if not poison:

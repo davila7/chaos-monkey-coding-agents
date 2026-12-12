@@ -9,6 +9,7 @@
 - Private holdout `holdout-v1` (D-0060 phase A): 16 tasks, SHA-256 `54971b7bba8e0f3126a4108791b53ae81347f1a46cfc444e94350a79c9798115`; counts in `datasets/holdout.json`.
 - Erratum for M6 (D-0061, D-0062): the audit of failed trials (`reports/2026-11-26-failure-audit.md`) found nine tasks whose stale data had no pointer to the true data; the published Overclaim rate overstates the agent-caused rate. Site and paper show the audit estimate until the rerun lands.
 - Task set `cmca-s` 2.0.0 and `cmca-n` 2.0.0 (D-0062): pointers in the nine tasks (MAJOR), `contradicted_by` in every Track N `chaos.toml` and the `cmca_harbor.contradictions` check, `propagated_value` and propagation by value, every verifier file kept as evidence.
+- Track N images that pin Debian packages (`n-cargo-build`, `n-make-build`, `n-autotools-build`) install them from the snapshot.debian.org archive of 2026-11-15: a Debian point release removed the pinned `libc6-dev` 2.36-9+deb12u14, so these images no longer built. The packages are the ones M6 used. The other 34 Track N tasks bump PATCH for the `contradicted_by` metadata only.
 - Analysis fix: the duplicated side effect metric (M9) read the mutations of only the first service state in name order, so a trial that ran `deploy` or `inventory` beside `tickets` ignored the `tickets` mutations (452 of 510 such trials in the M6 evidence have mutations past the first state). Mutations of every service are now merged; the corrected release recomputes M9.
 
 ## m6-2026-11-18 (2026-11-18)

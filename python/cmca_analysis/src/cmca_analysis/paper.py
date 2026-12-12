@@ -386,8 +386,8 @@ def render(release: Path) -> dict[str, str]:
     all_macros = macros(site, boards, summaries)
     if all(b in boards for b in BOARDS) and summaries:
         all_macros.update(run_macros(release, site, summaries, boards))
-    if (audit := release.parent / AUDITS.get(release.name, "-")).is_file():
-        all_macros.update(audit_macros(json.loads(audit.read_text())))
+    if release.name in AUDITS:
+        all_macros.update(audit_macros(json.loads((release.parent / AUDITS[release.name]).read_text())))
     body = "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(all_macros.items()))
     files["numbers.tex"] = header + body
     if all(b in boards for b in BOARDS) and summaries:

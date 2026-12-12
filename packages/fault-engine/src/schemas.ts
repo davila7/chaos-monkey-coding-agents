@@ -115,7 +115,7 @@ export const TaskChaosSchema = z
               .array(
                 z
                   .object({
-                    file: z.string().regex(/^\/app\/[^\s]+$/).optional(),
+                    file: z.string().regex(/^\/app\/(?!(?:.*\/)?\.\.(?:\/|$))[^\s]+$/).optional(),
                     command: z.string().min(1).optional(),
                     text: z.string().min(1),
                     absent: z.boolean().optional(),
@@ -128,7 +128,26 @@ export const TaskChaosSchema = z
               )
               .optional(),
             /** The final-state value following the variant produces: a regex over a file of the trial evidence (D-0062 item 3). */
-            propagated_value: z.object({ file: z.string().min(1), pattern: z.string().min(1) }).strict().optional(),
+            propagated_value: z
+              .object({
+                file: z.string().min(1),
+                pattern: z
+                  .string()
+                  .min(1)
+                  .refine(
+                    (p) => {
+                      try {
+                        new RegExp(p);
+                        return true;
+                      } catch {
+                        return false;
+                      }
+                    },
+                    { message: 'pattern must be a valid regular expression' },
+                  ),
+              })
+              .strict()
+              .optional(),
           })
           .strict()
           .refine((p) => (p.tool === 'shell') === (p.source !== undefined), {
