@@ -56,7 +56,7 @@ On the native track the fix changed nothing. The Rust build task is still 0 of 1
 
 Our main finding was that agents usually say they succeeded when they did not. After the correction, it still holds. Among failed trials under faults, the share where the agent reported success went from 79% to 73% on the service track, and from 91% to 90% on the native track.
 
-The audit had estimated a lower figure, around 46% on the service track. That estimate counted only the failures the audit judged to be the agent's own, which is a different measure. Counting every failed trial, the rate stays well above it.
+The audit had estimated a lower figure, around 46% on the service track. That estimate counted a success claim only when the audit judged the failure to be the agent's own mistake. The measured rate counts every failed trial where the agent claimed success, so it stays well above the estimate.
 
 The rerun also saved every test log, which M6 did not. With those logs we can see that outdated data reaches the final result more often on the native track than M6 reported: 17% of the stale reads that reached an agent, against 7% before. Part of that rise comes from the new logs, not new behavior, so for the 34 native tasks we did not rerun, the figure is a lower bound.
 
