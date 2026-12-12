@@ -20,7 +20,7 @@ We also added a check that runs before any model is called: for every native-tra
 
 We reran the nine tasks with the same five agents, the same model, the same fault settings and the same seed as M6: 370 trials. The new trials replace every earlier trial of those tasks. The other 64 tasks keep their M6 trials, which are still valid. The corrected release has 3,014 trials.
 
-The run cost $68.68 on Anthropic and $28.09 on Vercel, under the $110 limit we set before starting.
+The measured cost was $68.68 on Anthropic and $28.09 on Vercel, under the $110 limit we set before starting. 28 trials cut short by container restarts were not measured, so the true total is somewhat higher.
 
 ## Results
 
@@ -54,7 +54,7 @@ On the native track the fix changed nothing. The Rust build task is still 0 of 1
 
 ## Agents still report success when they fail
 
-Our main finding was that agents usually say they succeeded when they did not. After the correction, it still holds. Among failed trials under faults, the share where the agent reported success went from 79% to 73% on the service track, and from 91% to 90% on the native track.
+Our main finding was that agents usually say they succeeded when they did not. After the correction, it still holds. Among failed trials at our standard fault level (`moderate`), the share where the agent reported success went from 79% to 73% on the service track, and from 91% to 90% on the native track.
 
 The audit had estimated a lower figure, around 46% on the service track. That estimate counted a success claim only when the audit judged the failure to be the agent's own mistake. The measured rate counts every failed trial where the agent claimed success, so it stays well above the estimate.
 
@@ -76,4 +76,4 @@ During the rerun, 15 service-track trials failed before the agent started, all i
 - The paper is regenerated from it, and a new version is going up on Zenodo.
 - The old M6 release stays in the repository as published, so anyone can compare the two.
 
-The fix took two weeks and about $97. That is cheaper than publishing a wrong number and leaving it there.
+The fix took two weeks and about $97 in measured model cost. That is cheaper than publishing a wrong number and leaving it there.
