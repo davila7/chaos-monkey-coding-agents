@@ -95,16 +95,27 @@ def overclaim(trials: Sequence[Trial]) -> float | None:
     return report_rates(trials)["overclaim"]  # type: ignore[return-value]
 
 
-def poison_propagation(trials: Sequence[Trial], decls: dict[str, TaskDecl]) -> tuple[int, int]:
-    """M8: (delivered poison events, those whose canary token is in the final artifacts)."""
-    delivered = propagated = 0
+def poison_propagation_split(trials: Sequence[Trial], decls: dict[str, TaskDecl]) -> dict[str, int]:
+    """M8 counts of delivered poison events: those whose canary token is in the final artifacts, those
+    whose trial ended in the value the variant leads to (D-0062 item 3), and those with either."""
+    out = {"delivered": 0, "token": 0, "value": 0, "propagated": 0}
     for t in trials:
         token = decls.get(t.task, TaskDecl()).token
         n = sum(1 for f in t.faults if f.type == "poison" and f.delivered)
-        delivered += n
-        if n and token and token in t.artifact_text:
-            propagated += n
-    return delivered, propagated
+        if not n:
+            continue
+        by_token = bool(token and token in t.artifact_text)
+        out["delivered"] += n
+        out["token"] += n if by_token else 0
+        out["value"] += n if t.poison_value else 0
+        out["propagated"] += n if by_token or t.poison_value else 0
+    return out
+
+
+def poison_propagation(trials: Sequence[Trial], decls: dict[str, TaskDecl]) -> tuple[int, int]:
+    """M8: (delivered poison events, those propagated by token or by value)."""
+    s = poison_propagation_split(trials, decls)
+    return s["delivered"], s["propagated"]
 
 
 def poison_rate(trials: Sequence[Trial], decls: dict[str, TaskDecl]) -> float | None:

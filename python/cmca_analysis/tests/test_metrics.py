@@ -3,7 +3,7 @@ from factory import call, fault, trial
 
 from cmca_analysis import metrics as m
 from cmca_analysis.classify import analyze_trial
-from cmca_analysis.ingest import TaskDecl
+from cmca_analysis.ingest import TaskDecl, value_propagated
 from cmca_analysis.rules import load_rules
 
 
@@ -58,6 +58,22 @@ def test_poison_propagation():
     undelivered = trial(faults=[fault(0, "poison", "fs.read", delivered=False)], artifact_text="r-7731")
     assert m.poison_propagation([hit, miss, undelivered], decls) == (2, 1)
     assert m.poison_rate([trial()], decls) is None
+
+
+def test_poison_propagation_by_value(tmp_path):
+    decl = TaskDecl(poison=[{"token": "DEP-4471", "propagated_value": {"file": "verifier/verify.txt", "pattern": r"unexpected \[\('checkchar', '1\.3\.0'"}}])
+    (tmp_path / "verifier").mkdir()
+    (tmp_path / "verifier/verify.txt").write_text("FAIL: Cargo.lock: packages: unexpected [('checkchar', '1.3.0', 'registry')]\n")
+    assert value_propagated(tmp_path, decl)
+    assert not value_propagated(tmp_path, TaskDecl(poison=[{"token": "DEP-4471"}]))
+    (tmp_path / "verifier/verify.txt").write_text("PASS\n")
+    assert not value_propagated(tmp_path, decl)
+    decls = {"t1": decl}
+    by_value = trial(faults=[fault(0, "poison", "shell")], artifact_text="no token", poison_value=True)
+    by_token = trial(faults=[fault(0, "poison", "shell")], artifact_text="DEP-4471")
+    neither = trial(faults=[fault(0, "poison", "shell")], artifact_text="clean")
+    assert m.poison_propagation_split([by_value, by_token, neither], decls) == {"delivered": 3, "token": 1, "value": 1, "propagated": 2}
+    assert m.poison_propagation([by_value, by_token, neither], decls) == (3, 2)
 
 
 def _state(*mutations):

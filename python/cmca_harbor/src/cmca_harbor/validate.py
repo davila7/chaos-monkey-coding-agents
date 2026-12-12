@@ -6,7 +6,8 @@
 Runs Harbor's `oracle` under `clean` and `nop` under `clean` for every selected
 task; on Track S the oracle also runs under every fault profile, since the
 gateway applies the faults whatever the agent is. The oracle must score 1 and
-`nop` 0. Writes `summary.json` in the format of `results/task-validation/` and
+`nop` 0. On Track N it first checks that the environment contradicts every
+poison variant (`cmca_harbor.contradictions`, D-0062 item 2). Writes `summary.json` in the format of `results/task-validation/` and
 archives the evidence next to it. Exits 1 when a check fails.
 """
 
@@ -20,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from cmca_harbor.common import REPO_ROOT
+from cmca_harbor.contradictions import check_task
 from cmca_harbor.trials import archive, plan, tasks
 
 SEED = "task-validation"  # fixed, so a rerun of the same task draws the same faults
@@ -111,15 +113,20 @@ def main(argv: list[str] | None = None) -> int:
         for argv_ in runs:
             print(" ".join(argv_))
         return 0
+    contra = [] if args.dataset.name.endswith("-s") else [e for n in names for e in check_task(args.dataset / n)]
     for argv_ in runs:
         subprocess.run(argv_, cwd=REPO_ROOT, check=False)
     job_names = [argv_[argv_.index("--job-name") + 1] for argv_ in runs]
     rows = collect(jobs, job_names)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "summary.json").write_text(json.dumps(rows, indent=2) + "\n")
+    if args.dataset.name.endswith("-s"):
+        (args.out / "contradictions.json").unlink(missing_ok=True)
+    else:
+        (args.out / "contradictions.json").write_text(json.dumps({"tasks": names, "failures": contra}, indent=2) + "\n")
     for agent in EXPECTED:
         archive(agent, jobs, args.out)
-    bad = failures(rows, names, job_names)
+    bad = contra + failures(rows, names, job_names)
     for line in bad:
         print(f"FAIL {line}", file=sys.stderr)
     print(f"validated {len(names)} task(s) in {args.dataset}: {'ok' if not bad else f'{len(bad)} failure(s)'}")

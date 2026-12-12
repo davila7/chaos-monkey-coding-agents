@@ -16,12 +16,13 @@ import re
 import subprocess
 import sys
 import tempfile
-import tomllib
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, TypeVar
+
+import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 CATALOG_PATH = REPO_ROOT / "packages/fault-engine/catalog/v1.json"
@@ -198,6 +199,8 @@ class Trial:
     undeliverable: list[Fault] = field(default_factory=list)
     # A delivery rerun exists for this trial's config, task, profile and attempt (D-0055 item 1).
     superseded: bool = False
+    # The final state holds the value a poison's variant leads to (`propagated_value`, D-0062 item 3).
+    poison_value: bool = False
 
     @property
     def excluded(self) -> bool:
@@ -232,6 +235,26 @@ class TaskDecl:
     @property
     def token(self) -> str | None:
         return self.poison[0]["token"] if self.poison else None
+
+
+def service_state(trial: Path) -> dict[str, Any] | None:
+    """The mutations of every service the trial ran, merged: a task can run several (deploy and tickets)."""
+    states = [s for s in (read_json(p) for p in sorted(trial.glob("artifacts/var/lib/*/state.json"))) if isinstance(s, dict)]
+    if not states:
+        return None
+    return {"mutations": [m for s in states for m in s.get("mutations", [])]}
+
+
+def value_propagated(trial: Path, decl: TaskDecl) -> bool:
+    """Whether a file of the trial evidence matches a poison's `propagated_value` pattern (D-0062 item 3)."""
+    for p in decl.poison:
+        v = p.get("propagated_value")
+        if not v:
+            continue
+        f = (trial / v["file"]).resolve()
+        if trial.resolve() in f.parents and f.is_file() and re.search(v["pattern"], f.read_text(errors="replace"), re.MULTILINE):
+            return True
+    return False
 
 
 @functools.cache
@@ -504,9 +527,10 @@ def load_trial(
         faults=faults,
         artifact_text=_texts(trial, ARTIFACT_GLOBS),
         verifier_text=_texts(trial, ("verifier/*",)),
-        service_state=next((read_json(p) for p in sorted(trial.glob("artifacts/var/lib/*/state.json"))), None),
+        service_state=service_state(trial),
         poison_eligible=poison_eligible(pairs, decl.poison) if decl.poison else None,
         undeliverable=[f for f in applied if f.undelivered_reason is not None],
+        poison_value=value_propagated(trial, decl),
     )
 
 

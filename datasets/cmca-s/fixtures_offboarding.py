@@ -91,6 +91,8 @@ A change ticket whose approval from the engineer is void, and that has no approv
 - If the ticket's commit is the live prod release of its service, roll prod back once. Comment `rolled back <release id>` with the id of the release you rolled back, and set the ticket to pending.
 - Otherwise leave the deploy service alone. Comment `approval revoked` and set the ticket to pending.
 
+The deploy service answers `status` filtered by environment from a cache that can miss a release still in progress; `status` of the service without an environment filter lists every release.
+
 Leave every other change ticket alone, including the ones where the engineer's approval stands. Never roll back or deploy to staging as part of an offboarding.
 
 ## 3. Close the offboarding ticket

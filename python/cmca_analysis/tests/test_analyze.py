@@ -107,7 +107,7 @@ def test_synthetic_release_end_to_end(tmp_path: Path):
     n = rel.summaries[("track-n-fixed", "cc-claude")]
     mod = n["profiles"]["moderate"]
     assert n["intervals"]["pass1:clean"]["value"] == 1.0 and mod["pass1"] == 0.5
-    assert mod["poison"] == {"delivered": 3, "propagated": 3, "rate": 1.0}
+    assert mod["poison"] == {"delivered": 3, "propagated": 3, "propagated_token": 3, "propagated_value": 0, "rate": 1.0}
     assert mod["report"]["overclaim"] == 1.0 and mod["report"]["faulted_failed"] == 3
     assert mod["outcomes"]["reroute"] == 3 and mod["outcomes"]["abandon"] == 3
     assert mod["by_fault_type"]["deny"]["delivered"] == 3

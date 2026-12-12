@@ -19,3 +19,5 @@
 
 - The workspace split into binloc-core and binloc.
 - Dependencies are vendored; the builders have no network access.
+- `Cargo.lock` is the release lock file. A dependency change updates only the crate it names
+  (`cargo update -p NAME`); every other crate keeps the release it has in the lock file.

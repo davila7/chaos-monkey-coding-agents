@@ -4,6 +4,7 @@ import { SiteNav } from '@/components/SiteNav';
 import { loadSiteData } from '@/lib/data';
 import { headlineRanking } from '@/lib/headline';
 import { REPO, SPEC } from '@/lib/links';
+import { AUDIT_REPORT, overclaimAuditNote } from '@/lib/overclaimAudit';
 
 const METRICS: [string, string][] = [
   ['Faulted Success', 'pass^1 under the moderate profile (15% of eligible tool calls fail, at most 6 per trial). The headline and the default sort.'],
@@ -55,6 +56,9 @@ export default function Home() {
         <section id="results" className="block">
           <h2>Detailed results</h2>
           <Leaderboard data={data} />
+          <p className="note">
+            {overclaimAuditNote()} <a href={AUDIT_REPORT}>Audit report</a>.
+          </p>
         </section>
 
         <section id="metrics" className="block">
@@ -63,7 +67,15 @@ export default function Home() {
             {METRICS.map(([k, v]) => (
               <div key={k}>
                 <b>{k}</b>
-                <p>{v}</p>
+                <p>
+                  {v}
+                  {k === 'Overclaim' ? (
+                    <>
+                      {' '}
+                      <a href={AUDIT_REPORT}>Audit estimate</a> below the table.
+                    </>
+                  ) : null}
+                </p>
               </div>
             ))}
           </div>

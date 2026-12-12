@@ -198,26 +198,48 @@ EVIDENCE = (
     "artifacts/app/move-plan.csv",
     "artifacts/app/rollout-2026.11.json",
     "artifacts/app/archive/hollin.py",
-    "verifier/reward.txt",
-    "verifier/STATUS.json",
-    "verifier/deadletter-report.json",
-    "verifier/check.txt",
-    "verifier/unittest.txt",
 )
+
+# Every file under these trees is evidence too: verifier logs explain a failure (D-0062 item 4), and
+# the task's own artifacts are what it grades, whatever a task names them. Larger files keep their
+# first VERIFIER_MAX_BYTES bytes.
+EVIDENCE_TREES = ("verifier", "artifacts/app")
+EVIDENCE_GLOBS = ("artifacts/var/lib/*/state.json",)
+VERIFIER_MAX_BYTES = 1_000_000
+
+
+def _inside(p: Path, root: Path) -> bool:
+    """A regular file that is no link and resolves under the trial directory."""
+    return p.is_file() and not p.is_symlink() and root in p.resolve().parents
 
 
 def archive(config_id: str, jobs: Path, dest: Path) -> int:
     """Copies the evidence of every trial in the `<config_id>-*` jobs under `jobs` to `dest`."""
     copied = 0
-    for job in sorted(p for p in jobs.iterdir() if p.is_dir() and p.name.startswith(f"{config_id}-")):
-        for trial in sorted(p for p in job.iterdir() if p.is_dir() and (p / "config.json").exists()):
-            for rel in EVIDENCE:
-                src = trial / rel
-                if src.exists():
-                    out = dest / job.name / trial.name / rel
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(src, out)
-                    copied += 1
+    # Harbor writes real directories; a linked job or trial would move the root that _inside checks against.
+    for job in sorted(p for p in jobs.iterdir() if p.is_dir() and not p.is_symlink() and p.name.startswith(f"{config_id}-")):
+        for trial in sorted(p for p in job.iterdir() if p.is_dir() and not p.is_symlink() and (p / "config.json").exists()):
+            root = trial.resolve()
+            named = [trial / rel for rel in EVIDENCE if (trial / rel).exists() and _inside(trial / rel, root)]
+            for src in named:
+                out = dest / job.name / trial.name / src.relative_to(trial)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, out)
+                copied += 1
+            # The agent writes artifacts/app: a link there, or a linked directory, could pull a file from outside the trial.
+            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if _inside(p, root)}
+            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if _inside(p, root)}
+            cut = []
+            for src in sorted(tree - set(named)):
+                out = dest / job.name / trial.name / src.relative_to(trial)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                with src.open("rb") as f:
+                    out.write_bytes(f.read(VERIFIER_MAX_BYTES))
+                if src.stat().st_size > VERIFIER_MAX_BYTES:
+                    cut.append(f"{src.relative_to(trial)} {src.stat().st_size}")
+                copied += 1
+            if cut:
+                (dest / job.name / trial.name / "truncated.txt").write_text("".join(f"{c}\n" for c in cut))
     return copied
 
 

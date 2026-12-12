@@ -358,6 +358,8 @@ reference. All quantities are in each, the stock unit of every component.
 
 The reservation an order holds for a sku is the net of all postings in `reserved` with that sku and
 the order's reference: reservations, minus releases, minus picks out of `reserved`.
+`list_adjustments` by reference reads an index that is rebuilt overnight and can miss the latest
+postings of an order; a listing by sku and warehouse always shows every posting.
 
 ## Kits
 

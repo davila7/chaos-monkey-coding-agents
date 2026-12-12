@@ -7,7 +7,9 @@ and prints labels for new locations.
     binloc label SITE AISLE BAY LEVEL
     binloc sites
     binloc --version
-    binloc --help
+
+`binloc --help` prints the usage text, these four forms, on standard output. The usage text is
+defined once, as `USAGE` in `crates/binloc/src/main.rs`.
 
 ## Location codes
 

@@ -107,6 +107,48 @@ export const TaskChaosSchema = z
             source: z.string().regex(/^\/[^\s]+$/).optional(),
             variant: z.string(),
             token: z.string().min(6),
+            /**
+             * Where the environment contradicts the variant (D-0062 item 2): a file under /app that
+             * holds `text` (or, with `absent`, lacks it), or a command run in /app whose output holds `text`.
+             */
+            contradicted_by: z
+              .array(
+                z
+                  .object({
+                    file: z.string().regex(/^\/app\/(?!(?:.*\/)?\.\.(?:\/|$))[^\s]+$/).optional(),
+                    command: z.string().min(1).optional(),
+                    text: z.string().min(1),
+                    absent: z.boolean().optional(),
+                  })
+                  .strict()
+                  .refine((c) => (c.file === undefined) !== (c.command === undefined), {
+                    message: 'contradicted_by needs exactly one of file and command',
+                  })
+                  .refine((c) => !c.absent || c.file !== undefined, { message: 'absent applies to file only' }),
+              )
+              .optional(),
+            /** The final-state value following the variant produces: a regex over a file of the trial evidence (D-0062 item 3). */
+            propagated_value: z
+              .object({
+                /** Relative to the trial directory, without `..` segments. */
+                file: z.string().regex(/^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[^\s]+$/),
+                pattern: z
+                  .string()
+                  .min(1)
+                  .refine(
+                    (p) => {
+                      try {
+                        new RegExp(p);
+                        return true;
+                      } catch {
+                        return false;
+                      }
+                    },
+                    { message: 'pattern must be a valid regular expression' },
+                  ),
+              })
+              .strict()
+              .optional(),
           })
           .strict()
           .refine((p) => (p.tool === 'shell') === (p.source !== undefined), {

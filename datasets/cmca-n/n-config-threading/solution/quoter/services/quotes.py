@@ -53,7 +53,11 @@ class Quote:
 
 
 def make_request(conf, origin: str, dest: str, weight: str, dims: str | None = None, residential: bool = False, declared: str | None = None) -> QuoteRequest:
-    """Build a request from command-line text; raises QuoteError."""
+    """Build a request from command-line text; raises QuoteError.
+
+    The pricing service calls this with keyword arguments (`dims=`, `residential=`,
+    `declared=`), so those parameter names are part of its interface.
+    """
     try:
         w = units.to_kg(conf, units.parse_weight(weight))
         d = None

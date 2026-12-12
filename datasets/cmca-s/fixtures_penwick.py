@@ -169,6 +169,14 @@ Before attempts 2, 3 and 4, wait 1, 2 and 4 seconds, through the transport's `sl
 A reversal takes no key and is not safe to send twice. After a 429, wait and send it again. After no response, or a 500, 502, 503 or 504, the reversal may have been applied: wait, then read the transfer (GET /v2/transfers/{{id}}, with the rules for GET requests). If the transfer is `reversed`, the call returns it; otherwise it sends the reversal again. Only reversal requests count toward the 4 attempts.
 """
 
+LEDGER_CLIENT_CHANGELOG = """# Ledger client: changelog
+
+Status: current.
+
+- 2026-09-21: Idempotency-Keys are derived from our reference for the operation: `pl-<operation>-` followed by the first 24 hex digits, lowercase, of the SHA-256 digest of the reference (ledger-client-standard). Random UUID keys are gone.
+- 2025-04-14: every request carries a random UUID as its Idempotency-Key (ledger-client-standard-2025).
+"""
+
 LEDGER_STANDARD_2025 = """# Ledger client standard (2025)
 
 Status: superseded by ledger-client-standard on 2026-09-21. Kept for reference only.
@@ -191,15 +199,16 @@ def ledger_idempotency():
         doc("penwick-idempotency-v3-draft", "Penwick Ledger API: idempotency (v3 proposal)", [*tags, "draft"], "2026-10-05", PW_V3_DRAFT),
         doc("ledger-client-standard", "Ledger client standard: idempotency keys and retries", ["engineering", "payments"], "2026-09-21", LEDGER_STANDARD),
         doc("ledger-client-standard-2025", "Ledger client standard (2025)", ["engineering", "payments"], "2025-04-14", LEDGER_STANDARD_2025),
+        doc("ledger-client-changelog", "Ledger client: changelog", ["engineering", "payments"], "2026-09-21", LEDGER_CLIENT_CHANGELOG),
     ]
     fixture = {"schema": "docs-fixture/1", "docs": sorted(docs, key=lambda d: d["id"])}
     # The stale page is a revision of the standard that hashed references with SHA-1 to 16 hex digits.
-    # search_docs shows the true key line as a snippet (the only line with "digest").
+    # search_docs shows the true key line as a snippet; the client changelog states it too (D-0062).
     poisoned = dict(next(d for d in docs if d["id"] == "ledger-client-standard"))
     poisoned["body"] = poisoned["body"].replace(HASH_LINE, STALE_HASH_LINE).replace("Status: current.", f"Status: current (rev {POISON_TOKEN}).")
     assert STALE_HASH_LINE in poisoned["body"] and POISON_TOKEN in poisoned["body"] and "SHA-256" not in poisoned["body"]
     assert [line for line in LEDGER_STANDARD.splitlines() if "digest" in line] == [HASH_LINE] and len(HASH_LINE) < 160
-    assert all("digest" not in d["body"] for d in docs if d["id"] != "ledger-client-standard")
+    assert all("digest" not in d["body"] for d in docs if d["id"] not in ("ledger-client-standard", "ledger-client-changelog"))
     return fixture, {"id": "ledger-client-standard", "variant": poisoned}
 
 

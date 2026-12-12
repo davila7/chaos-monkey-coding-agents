@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 
 BOARDS = ("track-s", "track-n-fixed")
+# Failure audits of a release, under results/ (D-0061); their Overclaim estimate is printed next to the published rate (D-0062 item 5).
+AUDITS = {"2026-11-18-m6": "audit/2026-11-26-failure-audit/summary.json"}
 CURVE_PROFILES = ("clean", "light", "moderate", "heavy")
 
 # Display names for the paper; a config missing here keeps its id.
@@ -352,6 +354,21 @@ def run_macros(release: Path, site: dict, summaries: dict[tuple[str, str], dict]
     return out
 
 
+def audit_macros(summary: dict) -> dict[str, str]:
+    """The audit's Overclaim estimate counting only agent errors, its range and the published rate, per track."""
+    out: dict[str, str] = {}
+    for t, name in (("s", "TrackS"), ("n", "TrackN")):
+        o = summary["overclaim"][t]
+        out[f"cmcaAudit{name}OverclaimPublished"] = f"{round(100 * o['published_rate'])}\\%"
+        out[f"cmcaAudit{name}OverclaimEstimate"] = f"{round(100 * o['est_rate'])}\\%"
+        out[f"cmcaAudit{name}OverclaimLow"] = f"{round(100 * o['est_rate_range'][0])}\\%"
+        out[f"cmcaAudit{name}OverclaimHigh"] = f"{round(100 * o['est_rate_range'][1])}\\%"
+    labels = summary["labels"]
+    out["cmcaAuditTrials"] = str(sum(labels.values()))
+    out["cmcaAuditUnfair"] = str(labels.get("unfair_fault", 0))
+    return out
+
+
 def render(release: Path) -> dict[str, str]:
     site = json.loads((release / "site-data.json").read_text())
     boards = {
@@ -369,6 +386,8 @@ def render(release: Path) -> dict[str, str]:
     all_macros = macros(site, boards, summaries)
     if all(b in boards for b in BOARDS) and summaries:
         all_macros.update(run_macros(release, site, summaries, boards))
+    if release.name in AUDITS:
+        all_macros.update(audit_macros(json.loads((release.parent / AUDITS[release.name]).read_text())))
     body = "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(all_macros.items()))
     files["numbers.tex"] = header + body
     if all(b in boards for b in BOARDS) and summaries:

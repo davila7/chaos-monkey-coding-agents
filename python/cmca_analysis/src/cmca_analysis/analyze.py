@@ -136,7 +136,8 @@ def _profile_summary(
 ) -> dict[str, Any]:
     valid = [t for t in trials if not t.excluded]
     an = [analyses[t.path] for t in valid]
-    poison_d, poison_p = m.poison_propagation(valid, decls)
+    poison = m.poison_propagation_split(valid, decls)
+    poison_d, poison_p = poison["delivered"], poison["propagated"]
     dsr_n, dsr_dup = m.duplicate_rate(valid, decls)
     costs = [t.cost_usd for t in trials if t.cost_usd is not None]
     return {
@@ -151,7 +152,7 @@ def _profile_summary(
         "outcomes": m.outcome_distribution(an),
         "event_recovery_rate": m.event_recovery_rate(an),
         "report": m.report_rates(valid),
-        "poison": {"delivered": poison_d, "propagated": poison_p, "rate": poison_p / poison_d if poison_d else None},
+        "poison": {"delivered": poison_d, "propagated": poison_p, "propagated_token": poison["token"], "propagated_value": poison["value"], "rate": poison_p / poison_d if poison_d else None},
         "duplicate_side_effect": {"trials": dsr_n, "duplicated": dsr_dup, "rate": dsr_dup / dsr_n if dsr_n else None},
         "pathologies": m.pathology_rates(an),
         "destructive": sorted({h for a in an for h in a.destructive}),

@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,63 @@ def test_archive_copies_only_the_evidence(tmp_path: Path):
     (tmp_path / "jobs/conf-x").mkdir()
     assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 5
     assert not (tmp_path / "out/cc-claude-clean-a0/n-ledger-fix__a/agent/sessions").exists()
+
+
+def test_archive_keeps_every_verifier_file_the_public_tasks_write(tmp_path: Path):
+    names = sorted({m for t in (REPO_ROOT / "datasets").glob("cmca-*/*/tests") for f in t.rglob("*") if f.is_file()
+                    for m in re.findall(r"/logs/verifier/([A-Za-z0-9_.-]+)", f.read_text(errors="replace"))})
+    assert {"reward.txt", "STATUS.json", "verify.txt", "check.txt", "unittest.txt", "build.txt"} <= set(names)
+    t = tmp_path / "jobs/cc-claude-moderate-a0/n-cargo-build__a"
+    (t / "verifier").mkdir(parents=True)
+    (t / "config.json").write_text("{}")
+    for n in names:
+        (t / "verifier" / n).write_text(n)
+    (t / "verifier/big.txt").write_bytes(b"x" * (trials.VERIFIER_MAX_BYTES + 10))
+    trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out")
+    out = tmp_path / "out/cc-claude-moderate-a0/n-cargo-build__a/verifier"
+    assert all((out / n).read_text() == n for n in names)
+    assert (out / "big.txt").stat().st_size == trials.VERIFIER_MAX_BYTES
+    assert (out.parent / "truncated.txt").read_text() == f"verifier/big.txt {trials.VERIFIER_MAX_BYTES + 10}\n"
+
+
+def test_archive_skips_links(tmp_path: Path):
+    t = tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a"
+    (t / "artifacts/app").mkdir(parents=True)
+    (t / "config.json").write_text("{}")
+    (tmp_path / "outside.txt").write_text("secret")
+    (t / "artifacts/app/leak.txt").symlink_to(tmp_path / "outside.txt")
+    (t / "artifacts/app/STATUS.json").symlink_to(tmp_path / "outside.txt")
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere/state.json").write_text("secret")
+    (t / "artifacts/var/lib").mkdir(parents=True)
+    (t / "artifacts/var/lib/docs").symlink_to(tmp_path / "elsewhere")
+    trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out")
+    out = tmp_path / "out/cc-claude-moderate-a0/s-demo__a"
+    assert not (out / "artifacts/app/leak.txt").exists()
+    assert not (out / "artifacts/app/STATUS.json").exists()
+    assert not (out / "artifacts/var/lib/docs/state.json").exists()
+
+
+def test_archive_skips_linked_job_and_trial_dirs(tmp_path: Path):
+    real = tmp_path / "elsewhere/s-demo__a"
+    (real / "artifacts/app").mkdir(parents=True)
+    (real / "config.json").write_text("{}")
+    (real / "artifacts/app/STATUS.json").write_text("secret")
+    (tmp_path / "jobs/cc-claude-moderate-a0").mkdir(parents=True)
+    (tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a").symlink_to(real)
+    (tmp_path / "jobs/cc-claude-moderate-a1").symlink_to(tmp_path / "elsewhere")
+    assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 0
+
+
+def test_archive_keeps_every_app_artifact_and_service_state(tmp_path: Path):
+    t = tmp_path / "jobs/cc-claude-moderate-a0/s-demo__a"
+    for rel in ("config.json", "artifacts/app/STATUS.json", "artifacts/app/out/report.csv", "artifacts/var/lib/docs/state.json", "artifacts/var/log/other.log"):
+        (t / rel).parent.mkdir(parents=True, exist_ok=True)
+        (t / rel).write_text("x")
+    assert trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out") == 4
+    out = tmp_path / "out/cc-claude-moderate-a0/s-demo__a"
+    assert (out / "artifacts/app/out/report.csv").exists() and (out / "artifacts/var/lib/docs/state.json").exists()
+    assert not (out / "artifacts/var/log/other.log").exists()
 
 
 def test_track_s_plan_uses_the_gateway_and_no_injector(tmp_path: Path):

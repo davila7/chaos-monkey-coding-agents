@@ -57,9 +57,9 @@ def run_batch(path: str) -> BatchResult:
                 row["from"],
                 row["to"],
                 row["weight"],
-                (row.get("dims") or "").strip() or None,
-                (row.get("residential") or "").strip().lower() in ("yes", "y", "1", "true"),
-                (row.get("value") or "").strip() or None,
+                dims=(row.get("dims") or "").strip() or None,
+                residential=(row.get("residential") or "").strip().lower() in ("yes", "y", "1", "true"),
+                declared=(row.get("value") or "").strip() or None,
             )
             q = cheapest(req)
             lines.append(BatchLine(ident, q, None if q else "no carrier takes this shipment"))

@@ -36,6 +36,7 @@ from .ingest import (
     task_decls,
     undelivered_seqs,
     unlogged,
+    value_propagated,
 )
 from .ingest import MCP_PREFIX as _MCP_PREFIX, content_text as _text, raw_result, read_json as _json
 from .reconcile import delivered
@@ -175,7 +176,7 @@ def load_trial(trial: Path, payloads: dict[str, str], decls: dict[str, TaskDecl]
         "faults": faults,
         "faults_undeliverable": undeliverable,
         "status": read_status(trial / "verifier/STATUS.json"),
-        "poison_propagated": bool(token) and any(f["type"] == "poison" for f in faults) and token in verifier_text,
+        "poison_propagated": any(f["type"] == "poison" for f in faults) and ((bool(token) and token in verifier_text) or value_propagated(trial, decl)),
     }
 
 
