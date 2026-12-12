@@ -9,6 +9,7 @@
 - Private holdout `holdout-v1` (D-0060 phase A): 16 tasks, SHA-256 `54971b7bba8e0f3126a4108791b53ae81347f1a46cfc444e94350a79c9798115`; counts in `datasets/holdout.json`.
 - Erratum for M6 (D-0061, D-0062): the audit of failed trials (`reports/2026-11-26-failure-audit.md`) found nine tasks whose stale data had no pointer to the true data; the published Overclaim rate overstates the agent-caused rate. Site and paper show the audit estimate until the rerun lands.
 - Task set `cmca-s` 2.0.0 and `cmca-n` 2.0.0 (D-0062): pointers in the nine tasks (MAJOR), `contradicted_by` in every Track N `chaos.toml` and the `cmca_harbor.contradictions` check, `propagated_value` and propagation by value, every verifier file kept as evidence.
+- Analysis fix: the duplicated side effect metric (M9) read the mutations of only the first service state in name order, so a trial that ran `deploy` or `inventory` beside `tickets` ignored the `tickets` mutations (452 of 510 such trials in the M6 evidence have mutations past the first state). Mutations of every service are now merged; the corrected release recomputes M9.
 
 ## m6-2026-11-18 (2026-11-18)
 

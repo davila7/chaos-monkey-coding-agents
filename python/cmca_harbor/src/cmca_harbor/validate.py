@@ -107,13 +107,13 @@ def main(argv: list[str] | None = None) -> int:
     if not names:
         print(f"{args.dataset}: no task to validate")
         return 0
-    contra = [] if args.dataset.name.endswith("-s") else [e for n in names for e in check_task(args.dataset / n)]
     jobs = args.jobs or Path(tempfile.mkdtemp(prefix="cmca-validate-"))
     runs = commands(args.dataset, names, args.out, jobs)
     if args.dry_run:
         for argv_ in runs:
             print(" ".join(argv_))
         return 0
+    contra = [] if args.dataset.name.endswith("-s") else [e for n in names for e in check_task(args.dataset / n)]
     for argv_ in runs:
         subprocess.run(argv_, cwd=REPO_ROOT, check=False)
     job_names = [argv_[argv_.index("--job-name") + 1] for argv_ in runs]

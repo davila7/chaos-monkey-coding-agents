@@ -52,3 +52,13 @@ def test_collect_and_failures(tmp_path: Path):
         "nop-clean-a0/s-a: reward 1.0, expected 0.0",
         "oracle-moderate-a0/s-b: reward None, expected 1.0",
     ]
+
+
+def test_dry_run_does_not_build_workspaces(tmp_path: Path, monkeypatch, capsys):
+    def no_check(_):
+        raise AssertionError("dry run built a workspace")
+
+    monkeypatch.setattr(validate, "check_task", no_check)
+    ds = REPO_ROOT / "datasets/cmca-n"
+    assert validate.main(["--dataset", str(ds), "--task", "n-cargo-build", "--out", str(tmp_path), "--dry-run"]) == 0
+    assert "harbor" in capsys.readouterr().out

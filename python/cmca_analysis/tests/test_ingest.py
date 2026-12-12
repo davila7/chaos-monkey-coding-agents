@@ -3,7 +3,7 @@ import tomllib
 
 import pytest
 
-from cmca_analysis.ingest import DATASETS, MCP_SERVERS, Call, args_hash, bare_name, join
+from cmca_analysis.ingest import DATASETS, MCP_SERVERS, Call, args_hash, bare_name, join, service_state
 from cmca_analysis.reconcile import delivered
 
 
@@ -137,3 +137,12 @@ def test_parse_job_reads_a_delivery_rerun_as_its_original_job():
     assert parse_job("pi-claude-heavy-a1-delivery-s-cycle-count") == ("pi-claude", "heavy", 1)
     assert parse_job("codex-claude-moderate-a2-delivery-n-cache-hitrate") == ("codex-claude", "moderate", 2)
     assert parse_job("cc-claude-clean-a0") == ("cc-claude", "clean", 0)
+
+
+def test_service_state_merges_every_service(tmp_path):
+    lib = tmp_path / "artifacts/var/lib"
+    for svc, muts in (("deploy", []), ("docs", []), ("tickets", [{"tool": "create_ticket", "args": {}}])):
+        (lib / svc).mkdir(parents=True)
+        (lib / svc / "state.json").write_text(json.dumps({"mutations": muts}))
+    assert service_state(tmp_path) == {"mutations": [{"tool": "create_ticket", "args": {}}]}
+    assert service_state(tmp_path / "none") is None
