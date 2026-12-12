@@ -251,8 +251,8 @@ def value_propagated(trial: Path, decl: TaskDecl) -> bool:
         v = p.get("propagated_value")
         if not v:
             continue
-        f = trial / v["file"]
-        if f.is_file() and re.search(v["pattern"], f.read_text(errors="replace"), re.MULTILINE):
+        f = (trial / v["file"]).resolve()
+        if trial.resolve() in f.parents and f.is_file() and re.search(v["pattern"], f.read_text(errors="replace"), re.MULTILINE):
             return True
     return False
 

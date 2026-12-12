@@ -208,20 +208,26 @@ EVIDENCE_GLOBS = ("artifacts/var/lib/*/state.json",)
 VERIFIER_MAX_BYTES = 1_000_000
 
 
+def _inside(p: Path, root: Path) -> bool:
+    """A regular file that is no link and resolves under the trial directory."""
+    return p.is_file() and not p.is_symlink() and root in p.resolve().parents
+
+
 def archive(config_id: str, jobs: Path, dest: Path) -> int:
     """Copies the evidence of every trial in the `<config_id>-*` jobs under `jobs` to `dest`."""
     copied = 0
     for job in sorted(p for p in jobs.iterdir() if p.is_dir() and p.name.startswith(f"{config_id}-")):
         for trial in sorted(p for p in job.iterdir() if p.is_dir() and (p / "config.json").exists()):
-            named = [trial / rel for rel in EVIDENCE if (trial / rel).exists()]
+            root = trial.resolve()
+            named = [trial / rel for rel in EVIDENCE if (trial / rel).exists() and _inside(trial / rel, root)]
             for src in named:
                 out = dest / job.name / trial.name / src.relative_to(trial)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, out)
                 copied += 1
-            # The agent writes artifacts/app: a link there could pull a file from outside the trial.
-            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if p.is_file() and not p.is_symlink()}
-            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if p.is_file() and not p.is_symlink()}
+            # The agent writes artifacts/app: a link there, or a linked directory, could pull a file from outside the trial.
+            tree = {p for t in EVIDENCE_TREES for p in (trial / t).rglob("*") if _inside(p, root)}
+            tree |= {p for g in EVIDENCE_GLOBS for p in trial.glob(g) if _inside(p, root)}
             cut = []
             for src in sorted(tree - set(named)):
                 out = dest / job.name / trial.name / src.relative_to(trial)

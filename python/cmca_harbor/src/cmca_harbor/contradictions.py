@@ -29,7 +29,7 @@ def workspace(task_dir: Path, dest: Path) -> Path:
     env = task_dir / "environment"
     build = env / "gen" / "build.py"
     if build.exists():
-        r = subprocess.run([sys.executable, str(build.resolve()), str(app)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(build.resolve()), str(app)], capture_output=True, text=True, timeout=COMMAND_TIMEOUT)
         if r.returncode:
             raise RuntimeError(f"{build} failed (exit {r.returncode}): {r.stderr.strip()[-2000:]}")
     app.mkdir(parents=True, exist_ok=True)
@@ -73,12 +73,12 @@ def check_poison(app: Path, decl: dict[str, Any], forbidden: set[str]) -> list[s
             errors.append(f"{label}: absent applies to file entries only")
             continue
         if "file" in c:
-            if c["file"] in forbidden:
-                errors.append(f"{label}: {c['file']} is rewritten by a poison of the task")
-                continue
             f = (app / c["file"].removeprefix("/app/")).resolve()
             if not c["file"].startswith("/app/") or root not in f.parents:
                 errors.append(f"{label}: {c['file']} is not under /app")
+                continue
+            if f in {(app / p.removeprefix("/app/")).resolve() for p in forbidden}:
+                errors.append(f"{label}: {c['file']} is rewritten by a poison of the task")
                 continue
             if not f.is_file():
                 errors.append(f"{label}: {c['file']} does not exist")

@@ -130,7 +130,8 @@ export const TaskChaosSchema = z
             /** The final-state value following the variant produces: a regex over a file of the trial evidence (D-0062 item 3). */
             propagated_value: z
               .object({
-                file: z.string().min(1),
+                /** Relative to the trial directory, without `..` segments. */
+                file: z.string().regex(/^(?!\/)(?!(?:.*\/)?\.\.(?:\/|$))[^\s]+$/),
                 pattern: z
                   .string()
                   .min(1)

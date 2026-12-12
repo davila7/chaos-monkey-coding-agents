@@ -35,6 +35,13 @@ describe('chaos.toml contradiction and value declarations', () => {
     }
   });
 
+  it('rejects a propagated value file outside the trial directory', () => {
+    for (const file of ['/etc/passwd', '../x', 'verifier/../../x']) {
+      const r = TaskChaosSchema.safeParse({ schema: 'tt-task/1', poison: [{ ...poison, propagated_value: { file, pattern: 'x' } }] });
+      expect(r.success).toBe(false);
+    }
+  });
+
   it('rejects a propagated value pattern that is not a regular expression', () => {
     const r = TaskChaosSchema.safeParse({ schema: 'tt-task/1', poison: [{ ...poison, propagated_value: { file: 'verifier/v.txt', pattern: '[' } }] });
     expect(r.success).toBe(false);

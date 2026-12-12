@@ -69,8 +69,16 @@ def test_archive_skips_links(tmp_path: Path):
     (t / "config.json").write_text("{}")
     (tmp_path / "outside.txt").write_text("secret")
     (t / "artifacts/app/leak.txt").symlink_to(tmp_path / "outside.txt")
+    (t / "artifacts/app/STATUS.json").symlink_to(tmp_path / "outside.txt")
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "elsewhere/state.json").write_text("secret")
+    (t / "artifacts/var/lib").mkdir(parents=True)
+    (t / "artifacts/var/lib/docs").symlink_to(tmp_path / "elsewhere")
     trials.archive("cc-claude", tmp_path / "jobs", tmp_path / "out")
-    assert not (tmp_path / "out/cc-claude-moderate-a0/s-demo__a/artifacts/app/leak.txt").exists()
+    out = tmp_path / "out/cc-claude-moderate-a0/s-demo__a"
+    assert not (out / "artifacts/app/leak.txt").exists()
+    assert not (out / "artifacts/app/STATUS.json").exists()
+    assert not (out / "artifacts/var/lib/docs/state.json").exists()
 
 
 def test_archive_keeps_every_app_artifact_and_service_state(tmp_path: Path):
