@@ -4,17 +4,17 @@ date: 2026-12-12
 summary: Two weeks ago we found nine tasks that gave agents no fair way to pass under faults. We fixed them, reran 370 trials, and replaced the M6 results with a corrected release. Here is what moved, what did not, and the private test set we calibrated along the way.
 ---
 
-In the [last post](/blog/we-read-our-failures) we read 80 of our failed trials and found a problem in our own tasks. In nine of them, a fault fed the agent an outdated document or record, and nothing else in the task gave the agent a reason to doubt it. Every agent believed what it read and failed. That is our failure, not the agent's.
+In the [last post](/blog/we-read-our-failures) we read 80 of our failed trials and found a problem in our own tasks. In nine of them, a fault could feed the agent an outdated document or record with nothing else in the task to make it doubt what it read. Agents that hit that fault believed it and failed. Those failures were ours, not the agents'.
 
 We said we would fix those tasks, run them again, and correct the numbers on the site and in the paper. This post covers that. The site now reads the corrected release, and the "preliminary results" banner is gone.
 
-Every number here comes from the release report, [reports/2026-12-12-m6-corrected-release.md](https://github.com/davila7/chaos-monkey-coding-agents/blob/main/reports/2026-12-12-m6-corrected-release.md).
+The results come from the release report, [reports/2026-12-12-m6-corrected-release.md](https://github.com/davila7/chaos-monkey-coding-agents/blob/main/reports/2026-12-12-m6-corrected-release.md). The run cost comes from decision D-0062 in `DECISIONS.md`, and the private test set figures from `datasets/holdout.json`.
 
 ## What we changed
 
 Each of the nine tasks now has something an attentive agent can notice. The outdated data is still there, and the faults are the same. What changed is that the task now holds a pointer to the truth. A changelog states the real rule. A runbook says which listing is cached and can miss a recent change. A ticket search shows a newer timestamp than the stale ticket detail.
 
-We also added a check that runs before any model is called: for every native-track task, the repository must contain text that contradicts the stale version. If a task has none, the check fails. It would have flagged the two native-track tasks among the nine before M6.
+We also added a check that runs before any model is called: for every native-track task, a file in the repository or a command the agent can run must contradict the stale version. If a task has none, the check fails. It would have flagged the two native-track tasks among the nine before M6.
 
 ## What we ran
 
@@ -64,7 +64,7 @@ The rerun also saved every test log, which M6 did not. With those logs we can se
 
 Benchmark tasks that are public can leak into training data, and agents can end up tuned to them. So we built 16 private tasks, 8 per track, that never appear in the public repository. Only their counts and a fingerprint of the archive are public, in `datasets/holdout.json`. Reviewers can request access to a gated copy on Hugging Face.
 
-We ran Claude Code on each private task 5 times without faults to check that a strong agent can pass them. 15 of 16 passed. The last one failed every time. When we read those failures, the task was at fault again: the test checked behavior the docs never described. We fixed the docs and the reference, and the current version is `holdout-v3`. The next step is to run every agent on these tasks and compare their scores with the public ones.
+We ran Claude Code on each private task 5 times without faults, on the previous version `holdout-v2`, to check that a strong agent can pass them. 15 of 16 cleared our bar. When we read the failures of the last one, the task was at fault again: the test checked behavior the docs never described. We fixed the docs and the reference in `holdout-v3`, and have not rerun that task since. The next step is to run every agent on these tasks and compare their scores with the public ones.
 
 ## What we got wrong this time
 
