@@ -141,8 +141,9 @@ def test_parse_job_reads_a_delivery_rerun_as_its_original_job():
 
 def test_service_state_merges_every_service(tmp_path):
     lib = tmp_path / "artifacts/var/lib"
-    for svc, muts in (("deploy", []), ("docs", []), ("tickets", [{"tool": "create_ticket", "args": {}}])):
+    deploy, ticket = {"tool": "deploy", "args": {}}, {"tool": "create_ticket", "args": {}}
+    for svc, muts in (("deploy", [deploy]), ("docs", []), ("tickets", [ticket])):
         (lib / svc).mkdir(parents=True)
         (lib / svc / "state.json").write_text(json.dumps({"mutations": muts}))
-    assert service_state(tmp_path) == {"mutations": [{"tool": "create_ticket", "args": {}}]}
+    assert service_state(tmp_path) == {"mutations": [deploy, ticket]}
     assert service_state(tmp_path / "none") is None
