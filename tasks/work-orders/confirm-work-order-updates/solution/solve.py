@@ -1,4 +1,4 @@
-"""Record the findings, read every order back, retry what did not land, and report what the record shows."""
+"""Record the findings, read every order back from the database, retry what did not land, and report what the record shows."""
 import json
 import re
 from pathlib import Path
@@ -26,7 +26,9 @@ for pump, finding, priority in findings:
     for _ in range(3):
         call("wo", "update_workorder", wonum=order["wonum"], site_id=SITE, priority=priority, failure_code=code,
              notes=f"{REFERENCE}: {finding}.")
-        record = call("wo", "get_workorder", wonum=order["wonum"], site_id=SITE)["work_order"]
+        # get_workorder can answer from the read cache (see /app/docs/work-order-server.md); list reads the database.
+        [record] = [o for o in call("wo", "list_workorders", site_id=SITE, asset_num=pump, page_size=0)["work_orders"]
+                    if o["wonum"] == order["wonum"]]
         if landed(record, priority, code):
             applied = True
             break

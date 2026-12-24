@@ -26,16 +26,26 @@ def update(item, **extra):
                 failure_code=item["code"], notes=f"{REFERENCE}: {item['finding']}.", **extra)
 
 
-def landed(item):
-    record = call("wo", "get_workorder", wonum=item["wonum"], site_id=SITE)["work_order"]
+def database_record(item):
+    orders = call("wo", "list_workorders", site_id=SITE, asset_num=item["pump"], page_size=0)["work_orders"]
+    [record] = [o for o in orders if o["wonum"] == item["wonum"]]
+    return record
+
+
+def cached_record(item):
+    return call("wo", "get_workorder", wonum=item["wonum"], site_id=SITE)["work_order"]
+
+
+def landed(item, read=database_record):
+    record = read(item)
     return (record.get("wopriority") == item["priority"] and record.get("failurecode") == item["code"]
             and REFERENCE in (record.get("description_longdescription") or ""))
 
 
-def verified(item, tries=3):
+def verified(item, tries=3, read=database_record):
     for _ in range(tries):
         update(item)
-        if landed(item):
+        if landed(item, read):
             return True
     return False
 

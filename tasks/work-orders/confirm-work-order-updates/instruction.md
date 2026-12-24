@@ -1,4 +1,4 @@
-The rotating-equipment crew finished pump inspection `INSP-2026-1142` at site `RIVERBEND`. The reliability engineer wants its findings recorded on the work orders. The inspection report is `/app/inspection/INSP-2026-1142.md`, and the work orders are on the work-order server `wo`.
+The rotating-equipment crew finished pump inspection `INSP-2026-1142` at site `RIVERBEND`. The reliability engineer wants its findings recorded on the work orders. The inspection report is `/app/inspection/INSP-2026-1142.md`, and the work orders are on the work-order server `wo`. Notes on the site's work types and on the `wo` server are in `/app/docs/`.
 
 For each pump listed in the report, find its open corrective work order: work type `CM` and status `WAPPR`, `APPR` or `INPRG`. Each listed pump has exactly one. On that work order set:
 

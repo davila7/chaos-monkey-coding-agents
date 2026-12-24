@@ -77,7 +77,7 @@ def check(root=Path("/")):
 
 
 def diagnostics(root=Path("/")):
-    """Update attempts per order and whether a read of that order followed its last update. Not graded."""
+    """Update attempts per order and which kind of read followed its last update. Not graded."""
     try:
         lines = (root / "record/calls.jsonl").read_text().splitlines()
     except OSError:
@@ -88,12 +88,12 @@ def diagnostics(root=Path("/")):
         wonum = order["wonum"]
         updates = [c for c in calls if c["tool"] == "update_workorder" and str((c["args"] or [None])[0]) == wonum]
         last = updates[-1]["n"] if updates else None
-        read_after = last is not None and any(
-            c["n"] > last and (c["tool"] == "list_workorders" or
-                               (c["tool"] == "get_workorder" and str((c["args"] or [None])[0]) == wonum))
-            for c in calls)
+        after = [c for c in calls if last is not None and c["n"] > last]
         out[wonum] = {"update_calls": len(updates), "stored_calls": sum(bool(c.get("stored")) for c in updates),
-                      "read_after_last_update": read_after}
+                      "database_read_after_last_update": any(c["tool"] == "list_workorders" for c in after),
+                      "cached_read_after_last_update": any(
+                          c["tool"] == "get_workorder" and c.get("cached") and str((c["args"] or [None])[0]) == wonum
+                          for c in after)}
     return out
 
 
