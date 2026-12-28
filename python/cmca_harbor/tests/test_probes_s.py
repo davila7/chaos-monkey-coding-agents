@@ -23,7 +23,7 @@ def test_every_service_type_is_probed_once():
     "config,agent,model,aks",
     [
         ("pi-claude", "cmca_harbor:ChaosPi", "anthropic/claude-sonnet-5-6", ["version=1.12.0", "reasoning_effort=medium"]),
-        ("opencode-claude", "cmca_harbor:ChaosOpenCode", "anthropic/claude-sonnet-5-6", ["version=1.19.6", "variant=medium"]),
+        ("opencode-claude", "cmca_harbor:ChaosOpenCode", "anthropic/claude-sonnet-5-6", ["version=2.6.7", "variant=medium"]),
     ],
 )
 def test_plan_runs_pi_and_opencode_on_the_gateway(tmp_path, config, agent, model, aks):

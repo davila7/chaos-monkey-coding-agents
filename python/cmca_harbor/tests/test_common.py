@@ -96,19 +96,20 @@ def test_pi_adds_the_extension_flag_only_when_active(tmp_path: Path):
     assert "--extension" not in off.build_cli_flags()
 
 
-def test_opencode_adds_the_plugin_only_when_active(tmp_path: Path):
+def test_opencode_adds_the_plugin_only_when_active(tmp_path: Path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     on = ChaosOpenCode(
         logs_dir=tmp_path,
         model_name="anthropic/m",
         attempt_index=0,
         tt_config_dir="/c",
         tt_build_dir="/b",
-        opencode_config={"plugin": ["other"]},
+        opencode_config={"plugins": ["other"]},
     )
     command = on._build_register_config_command()
-    assert '"file:///opt/tt/oc/index.js"' in command and '"other"' in command
+    assert '"/opt/tt/oc"' in command and '"other"' in command
     off = ChaosOpenCode(logs_dir=tmp_path, model_name="anthropic/m")
-    assert "plugin" not in (off._build_register_config_command() or "")
+    assert "plugins" not in (off._build_register_config_command() or "")
 
 
 def test_opencode_trajectory_keeps_failed_tool_text(tmp_path: Path):
