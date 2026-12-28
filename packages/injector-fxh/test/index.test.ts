@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { resolveEngineConfig, type EngineConfigInput } from '@cmca/fault-engine';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { capabilityOf, encode, filePending, handle, pathsOf, textView, type CallEvent, type Run } from '../src/index.js';
+import { capabilityOf, encode, filePending, handle, normalize, pathsOf, textView, type CallEvent, type Run } from '../src/index.js';
 
 const ENGINE = resolve(import.meta.dirname, '../../fault-engine');
 const BIN = join(ENGINE, 'dist/bin/tt-decide.cjs');
@@ -192,6 +192,17 @@ describe('handle with the real engine', () => {
     expect(await h.go({ ...e, tool_response: failure, tool_failed: true })).toBeNull();
   });
 
+  it('logs a post-phase fault on an fx PostToolUseFailure as undelivered and keeps the result', async () => {
+    const h = setup({ weights: { empty: 1 } });
+    const e = call('shell', { action: 'run', command: 'ls; exit 3' });
+    await h.go(e);
+    const failed = normalize({ hook_event_name: 'PostToolUseFailure', ...e, error: shellOut('a\n', 3) });
+    expect(await h.go(failed)).toBeNull();
+    const records = readFileSync(h.log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { decision: string; reason?: string });
+    expect(records.map((r) => r.decision)).toEqual(['apply', 'undelivered']);
+    expect(records[1]?.reason).toBe('failed-call');
+  });
+
   it('never faults exempt paths', async () => {
     const h = setup({ weights: { deny: 1 } });
     expect(await h.go(call('read_file', { path: '/logs/agent/x' }))).toBeNull();
@@ -236,5 +247,22 @@ describe('bundled command', () => {
     const h = setup({});
     const r = spawnSync(process.execPath, [join(PKG, 'dist/tt/fxh/index.cjs')], { env: h.env, input: 'nope', encoding: 'utf8' });
     expect([r.status, r.stdout]).toEqual([0, '']);
+  });
+});
+
+describe('normalize', () => {
+  it('keeps the fork event as it is', () => {
+    const e = normalize({ cwd: '/app', tool_name: 'shell', tool_input: {}, tool_use_id: 't', tool_response: 'x' });
+    expect(e.tool_response).toBe('x');
+    expect(e.tool_failed).toBeUndefined();
+  });
+  it('turns a JSON result of fx 0.0.21 into its text', () => {
+    const e = normalize({ cwd: '/app', tool_name: 'shell', tool_input: {}, tool_use_id: 't', tool_response: { exit_code: 1, output: 'no' } });
+    expect(e.tool_response).toBe('{"exit_code":1,"output":"no"}');
+  });
+  it('reads a PostToolUseFailure event as a failed call', () => {
+    const e = normalize({ hook_event_name: 'PostToolUseFailure', cwd: '/app', tool_name: 'read_file', tool_input: {}, tool_use_id: 't', error: 'missing' });
+    expect(e.tool_response).toBe('missing');
+    expect(e.tool_failed).toBe(true);
   });
 });

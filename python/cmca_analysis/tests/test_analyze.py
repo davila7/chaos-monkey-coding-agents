@@ -121,7 +121,8 @@ def test_synthetic_release_end_to_end(tmp_path: Path):
     # One native-axis config is not a native pairs board yet.
     assert [b["id"] for b in site["boards"]] == ["track-s", "track-n-fixed"]
     assert "track-n-native" in rel.boards
-    assert [(x["board"], x["config_id"]) for x in site["not_measurable"]] == [("track-n-fixed", "fx-claude")]
+    # fx-claude runs both tracks since D-0065, so no config here is off its track.
+    assert site["not_measurable"] == []
     row = site["boards"][1]["rows"][0]
     assert row["config_id"] == "cc-claude" and row["metrics"]["poison_propagation_rate"]["value"] == 1.0
     assert row["metrics"]["faulted_success"]["lo"] <= 0.5 <= row["metrics"]["faulted_success"]["hi"]

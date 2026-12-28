@@ -181,6 +181,7 @@ EVIDENCE = (
     "agent/tt/events.jsonl",
     "agent/fx.json",
     "agent/fx-session/events.jsonl",
+    "agent/fx-session/log.jsonl",
     "agent/fx-session/usage-v2.json",
     "artifacts/var/log/tt/events.jsonl",
     "artifacts/var/log/tt/gateway.jsonl",

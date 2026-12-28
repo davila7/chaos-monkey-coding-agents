@@ -126,6 +126,12 @@ HARNESSES = {
         "oc",
         {"read": "fs.read", "write": "fs.write", "edit": "fs.edit", "grep": "fs.search", "glob": "fs.search", "list": "fs.list", "bash": "shell"},
     ),
+    "fx": Harness(
+        "cmca_harbor:ChaosFx",
+        "fxh",
+        {"read_file": "fs.read", "write_file": "fs.write", "edit_file": "fs.edit", "grep_files": "fs.search", "glob_files": "fs.search", "shell": "shell"},
+        fx_inner,
+    ),
     "fxh": Harness(
         "cmca_harbor:ChaosFxh",
         "fxh",
@@ -332,8 +338,17 @@ def class_calls(trajectory: dict[str, Any], tools: dict[str, str | tuple[str, ..
         for call in step.get("tool_calls") or []:
             if serves(tools.get(call.get("function_name")), capability):
                 r = results.get(call.get("tool_call_id"))
-                out.append((call["function_name"], _text(r.get("content")) if r else ""))
+                out.append((call["function_name"], _seen(r) if r else ""))
     return out
+
+
+def _seen(result: dict[str, Any]) -> str:
+    """The result the model received: Harbor renders a Claude Code Bash record with
+    `[stdout]` and `[metadata]` lines and keeps what the model saw as `raw_tool_result` (D-0054)."""
+    raw = (((result.get("extra") or {}).get("tool_result_metadata") or {}).get("raw_tool_result") or {})
+    if isinstance(raw, dict) and "content" in raw:
+        return _text(raw["content"])
+    return _text(result.get("content"))
 
 
 _EMPTY_RENDERING = re.compile(r"\bempty\b|no (output|content)|without output", re.I)

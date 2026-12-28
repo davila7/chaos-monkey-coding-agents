@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import Field
 
-from cmca_harbor.common import REMOTE_ROOT, TtAgentMixin
+from cmca_harbor.common import REMOTE_ROOT
 from cmca_harbor.fx import ChaosFx, ChaosFxOptions
 
 RELEASES = "https://github.com/davila7/fxh/releases/download"
@@ -38,13 +38,16 @@ class ChaosFxhOptions(ChaosFxOptions):
     fxh_archive: str | None = Field(default=None)
 
 
-class ChaosFxh(TtAgentMixin, ChaosFx):
+class ChaosFxh(ChaosFx):
     options_model = ChaosFxhOptions
     HARNESS_DIR = "fxh"
 
     @staticmethod
     def name() -> str:
         return "chaos-fxh"
+
+    def _hooks(self) -> dict[str, Any] | None:
+        return None  # the fork reads its commands from settings.json
 
     def _settings(self) -> dict[str, Any]:
         settings = super()._settings()
@@ -90,12 +93,4 @@ class ChaosFxh(TtAgentMixin, ChaosFx):
         await self.exec_as_agent(environment, command=self.install_script(sha, bool(local)))
         await self._configure(environment)
 
-    async def run(self, instruction, environment, context) -> None:
-        env = await self._tt_prepare(environment)
-        with environment.scoped_exec_env(env):
-            await super().run(instruction, environment, context)
-
-    def populate_context_post_run(self, context) -> None:
-        super().populate_context_post_run(context)
-        self._tt_metadata(context)
 
