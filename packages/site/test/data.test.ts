@@ -33,7 +33,8 @@ describe('analysis output', () => {
     const data = SiteData.parse(JSON.parse(readFileSync(snapshot, 'utf8')).site);
     expect(data.kind).toBe('release');
     expect(data.boards.map((b) => b.id)).toEqual(['track-s', 'track-n-fixed']);
-    expect(data.not_measurable).toContainEqual(expect.objectContaining({ board: 'track-n-fixed', config_id: 'fx-claude' }));
+    // fx-claude runs both tracks since D-0065.
+    expect(data.not_measurable).toEqual([]);
   });
 });
 
