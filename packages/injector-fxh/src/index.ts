@@ -14,6 +14,25 @@ export interface CallEvent {
   agent_id?: string;
   tool_response?: string;
   tool_failed?: boolean;
+  /** fx 0.0.21 PostToolUseFailure: a replacement is ignored (V-31). */
+  failure_event?: boolean;
+}
+
+/**
+ * The event as `handle` reads it. fxh writes `tool_response` as text and marks a
+ * failed call with `tool_failed`; fx 0.0.21 sends a JSON result as a JSON value
+ * and a failed call as a separate PostToolUseFailure event with `error` (D-0065).
+ */
+export function normalize(raw: Record<string, unknown>): CallEvent {
+  const e = { ...raw } as unknown as CallEvent & { hook_event_name?: string; error?: unknown };
+  if (e.hook_event_name === 'PostToolUseFailure') {
+    e.tool_response = typeof e.error === 'string' ? e.error : JSON.stringify(e.error ?? '');
+    e.tool_failed = true;
+    e.failure_event = true;
+  } else if (e.tool_response !== undefined && typeof e.tool_response !== 'string') {
+    e.tool_response = JSON.stringify(e.tool_response);
+  }
+  return e;
 }
 
 /** What the command does: refuse the call (exit 2, message on stderr), replace its result, or nothing. */
@@ -210,6 +229,11 @@ async function decide(run: Run, payload: unknown): Promise<Decision> {
   return JSON.parse(await run([], JSON.stringify(payload))) as Decision;
 }
 
+async function undelivered(run: Run, post: PostRef, e: CallEvent, reason: string): Promise<void> {
+  const capability = capabilityOf(e.tool_name, e.tool_input ?? {});
+  await run(['--undelivered'], JSON.stringify({ post, tool_name: e.tool_name, capability, reason }));
+}
+
 async function applyPost(run: Run, post: PostRef, output: string): Promise<string> {
   return (JSON.parse(await run(['--apply'], JSON.stringify({ post, output }))) as { output: string }).output;
 }
@@ -220,6 +244,9 @@ async function applyPost(run: Run, post: PostRef, output: string): Promise<strin
  * turn the result into a failure (`falsefail`). A call that failed by itself
  * keeps its failure; only a shell command that ran and exited non-zero still
  * gets its output transformed, as its output reaches the model like any other.
+ * fx 0.0.21 sends a failed call, a non-zero shell exit included, as
+ * PostToolUseFailure and keeps its own result, so a post-phase fault there is
+ * logged as undelivered (D-0048, D-0065).
  * Every error passes the call through unchanged.
  */
 export async function handle(e: CallEvent, run: Run, pending: Pending): Promise<Answer> {
@@ -242,6 +269,10 @@ export async function handle(e: CallEvent, run: Run, pending: Pending): Promise<
 
     const d = pending.take(e.tool_use_id);
     if (!d) return null;
+    if (e.failure_event) {
+      if (d.post) await undelivered(run, d.post, e, 'failed-call');
+      return null;
+    }
     if (e.tool_failed) {
       if (e.tool_name !== 'shell' || d.type === 'falsefail') return null;
       if (shellExit(e.tool_response) === null) return null;

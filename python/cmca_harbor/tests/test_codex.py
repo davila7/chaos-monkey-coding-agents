@@ -34,7 +34,7 @@ def test_hooks_run_the_injector_only_when_active(tmp_path):
 
 def test_catalog_declares_apply_patch_for_the_model():
     (entry,) = json.loads(CATALOG.read_text())["models"]
-    assert entry["slug"] == "claude-sonnet-5-5"
+    assert entry["slug"] == "claude-sonnet-5-6"
     assert entry["apply_patch_tool_type"] == "freeform"
     assert entry["shell_type"] == "unified_exec"
 

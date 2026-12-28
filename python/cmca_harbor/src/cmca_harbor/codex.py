@@ -35,9 +35,10 @@ TOOLS = "^(Bash|apply_patch)$"
 
 # USD per million tokens, Anthropic list prices for the pinned model
 # (https://platform.claude.com/docs/en/about-claude/pricing, read
-# 2026-10-30). Cache writes use the 5-minute TTL that automatic caching sets.
+# 2026-10-30 and 2026-12-27). Cache writes use the 5-minute TTL that automatic caching sets.
 PRICES = {
     "claude-sonnet-5-5": {"input": 2.00, "output": 10.00, "cache_read": 0.10, "cache_write": 2.50},
+    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00, "cache_read": 0.10, "cache_write": 2.50},
 }
 
 

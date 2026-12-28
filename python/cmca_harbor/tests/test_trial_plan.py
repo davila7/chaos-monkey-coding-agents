@@ -14,7 +14,7 @@ def test_plan_writes_one_config_per_profile_and_task(tmp_path: Path):
     cmds = trials.plan("cc-claude", "s1", DATASET, ["clean", "moderate"], 2, tmp_path / "build", tmp_path / "out", Path("jobs"))
     names = [c[c.index("--job-name") + 1] for c in cmds]
     assert names == ["cc-claude-clean-a0", "cc-claude-clean-a1", "cc-claude-moderate-a0", "cc-claude-moderate-a1"]
-    assert all("cmca_harbor:ChaosClaudeCode" in c and "claude-sonnet-5-5" in c for c in cmds)
+    assert all("cmca_harbor:ChaosClaudeCode" in c and "claude-sonnet-5-6" in c for c in cmds)
     tasks = sorted(p.name for p in DATASET.iterdir() if (p / "task.toml").exists())
     for profile in ("clean", "moderate"):
         assert sorted(p.stem for p in (tmp_path / "out" / profile).iterdir()) == tasks
@@ -139,10 +139,10 @@ def test_pinned_reasoning_reaches_harbor(tmp_path):
 def test_harbor_model_adds_the_provider_where_harbor_needs_it():
     from cmca_harbor.trials import harbor_model, load_config
 
-    assert harbor_model(load_config("cc-claude")) == "claude-sonnet-5-5"
-    assert harbor_model(load_config("fx-claude")) == "anthropic/claude-sonnet-5.5"
-    assert harbor_model(load_config("pi-claude")) == "anthropic/claude-sonnet-5-5"
-    assert harbor_model(load_config("opencode-claude")) == "anthropic/claude-sonnet-5-5"
+    assert harbor_model(load_config("cc-claude")) == "claude-sonnet-5-6"
+    assert harbor_model(load_config("fx-claude")) == "anthropic/claude-sonnet-5.6"
+    assert harbor_model(load_config("pi-claude")) == "anthropic/claude-sonnet-5-6"
+    assert harbor_model(load_config("opencode-claude")) == "anthropic/claude-sonnet-5-6"
     assert harbor_model(load_config("oracle")) is None
 
 
@@ -156,7 +156,7 @@ def test_track_s_plan_for_pi_and_opencode(tmp_path: Path, config, agent, reasoni
     assert [c[c.index("--job-name") + 1] for c in cmds] == [f"{config}-clean-a0", f"{config}-moderate-a0"]
     for c, profile in zip(cmds, ("clean", "moderate")):
         assert c[:3] == ["env", f"TT_CONFIG_DIR={tmp_path / 'out' / profile}", "TT_ATTEMPT=0"]
-        assert c[c.index("-a") + 1] == agent and c[c.index("-m") + 1] == "anthropic/claude-sonnet-5-5"
+        assert c[c.index("-a") + 1] == agent and c[c.index("-m") + 1] == "anthropic/claude-sonnet-5-6"
         assert [c[i + 1] for i, a in enumerate(c) if a == "--ak"] == ["attempt_index=0", f"version={trials.load_config(config)['harness']['version']}", reasoning]
     cfg = json.loads((tmp_path / "out/moderate/s-followups.json").read_text())
     assert cfg["layer"] == "service" and cfg["parity_set"] == trials.TRACK_S_PARITY

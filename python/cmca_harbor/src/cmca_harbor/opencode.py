@@ -36,6 +36,13 @@ class ChaosOpenCode(TtAgentMixin, OpenCode):
         with environment.scoped_exec_env(env):
             await super().run(instruction, environment, context)
 
+    async def exec_as_agent(self, environment, command, env=None, cwd=None, timeout_sec=None):
+        # Harbor sets OPENCODE_FAKE_VCS=git, a test-only switch. OpenCode 1.19.6
+        # exits 1 with EPIPE after any built-in tool call while it is set (V-32, D-0065).
+        if env and "OPENCODE_FAKE_VCS" in env:
+            env = {k: v for k, v in env.items() if k != "OPENCODE_FAKE_VCS"}
+        return await super().exec_as_agent(environment, command, env=env, cwd=cwd, timeout_sec=timeout_sec)
+
     def _convert_events_to_trajectory(self, events):
         # Harbor records a tool part's `output` only. A failed call, including
         # one an injector hook failed, carries its text in `error` (V-06).

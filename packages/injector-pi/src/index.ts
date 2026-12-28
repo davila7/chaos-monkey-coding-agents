@@ -54,6 +54,9 @@ const nodeRun: Run = (args, stdin) =>
     const child = execFile(process.execPath, [TT_DECIDE, ...args], { timeout: 5000 }, (err, stdout) =>
       err ? fail(err) : done(stdout),
     );
+    // A decider that exits early closes the pipe; the callback reports that, and an
+    // unhandled EPIPE here would end the harness process.
+    child.stdin?.on('error', () => {});
     child.stdin?.end(stdin);
   });
 

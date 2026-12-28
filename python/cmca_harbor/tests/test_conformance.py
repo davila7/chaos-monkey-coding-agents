@@ -229,3 +229,19 @@ def test_a_tool_can_serve_several_classes():
     assert class_calls(trajectory, tools, "fs.write") == [("apply_patch", "out")]
     assert class_calls(trajectory, tools, "fs.edit") == [("apply_patch", "out")]
     assert class_calls(trajectory, tools, "shell") == []
+
+
+def test_class_calls_reads_the_claude_code_result_the_model_received():
+    rendered = 'Exit code 3\n\n[stdout]\nExit code 3\n[metadata] {"noOutputExpected": false}'
+    meta = {"tool_result_metadata": {"raw_tool_result": {"type": "tool_result", "content": "Exit code 3", "is_error": False}}}
+    trajectory = {
+        "steps": [
+            {
+                "tool_calls": [{"tool_call_id": "t1", "function_name": "Bash", "arguments": {}}],
+                "observation": {"results": [{"source_call_id": "t1", "content": rendered, "extra": meta}]},
+            }
+        ]
+    }
+    calls = conf.class_calls(trajectory, {"Bash": "shell"}, "shell")
+    assert calls == [("Bash", "Exit code 3")]
+    assert conf.delivered("empty", calls[0][1], "") == (True, False)
