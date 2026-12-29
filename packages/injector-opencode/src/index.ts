@@ -1,24 +1,30 @@
 import { execFile } from 'node:child_process';
+import { statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
-// Minimal structural types for the OpenCode 1.18 plugin hooks (V-06); the
+// Minimal structural types for the OpenCode 2.x tool hooks (V-33); the
 // package itself is not a dependency because the bundle runs inside OpenCode.
-export interface BeforeInput {
+export interface TextPart {
+  type: 'text';
+  text: string;
+}
+export interface ToolResult {
+  output?: unknown;
+  content?: string | ReadonlyArray<TextPart | { type: string }>;
+  metadata?: unknown;
+}
+export interface BeforeEvent {
   tool: string;
-  sessionID: string;
-  callID: string;
+  id: string;
+  input: unknown;
 }
-export interface AfterInput extends BeforeInput {
-  args: unknown;
-}
-export interface AfterOutput {
-  title: string;
-  output: string;
-  metadata: unknown;
-}
+export type AfterEvent = { tool: string; id: string; input: unknown } & (
+  | { status: 'completed'; result: ToolResult }
+  | { status: 'error'; error: { message: string } }
+);
 export interface Hooks {
-  'tool.execute.before': (input: BeforeInput, output: { args: unknown }) => Promise<void>;
-  'tool.execute.after': (input: AfterInput, output: AfterOutput) => Promise<void>;
+  before: (e: BeforeEvent) => Promise<void>;
+  after: (e: AfterEvent) => Promise<void>;
 }
 
 interface PostRef {
@@ -50,66 +56,104 @@ const nodeRun: Run = (args, stdin) =>
     child.stdin?.end(stdin);
   });
 
+// OpenCode 2.x has no list tool: `read` on a directory lists it.
 const TOOL_CLASS: Record<string, string> = {
   read: 'fs.read',
   write: 'fs.write',
   edit: 'fs.edit',
   grep: 'fs.search',
   glob: 'fs.search',
-  list: 'fs.list',
-  bash: 'shell',
+  shell: 'shell',
 };
 
-export function capabilityOf(tool: string): string | null {
-  return TOOL_CLASS[tool] ?? null;
+const isDirectory = (p: string): boolean => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+export function capabilityOf(tool: string, paths: readonly string[] = [], dir: (p: string) => boolean = isDirectory): string | null {
+  const c = TOOL_CLASS[tool] ?? null;
+  return c === 'fs.read' && paths.length === 1 && dir(paths[0] as string) ? 'fs.list' : c;
 }
 
 export function pathsOf(args: unknown, cwd: string): string[] {
   if (args === null || typeof args !== 'object') return [];
-  const a = args as Record<string, unknown>;
-  const p = typeof a.filePath === 'string' ? a.filePath : a.path;
+  const p = (args as Record<string, unknown>).path;
   if (typeof p !== 'string' || p === '') return [];
   return [isAbsolute(p) ? p : resolve(cwd, p)];
+}
+
+/**
+ * The text the model receives: the text parts of the result in order. A
+ * shell call that exits non-zero carries the exit code as a second part.
+ */
+export function textOf(content: ToolResult['content']): string {
+  if (typeof content === 'string') return content;
+  let out = '';
+  for (const part of content ?? []) {
+    if (part.type !== 'text') continue;
+    if (out !== '' && !out.endsWith('\n')) out += '\n';
+    out += (part as TextPart).text;
+  }
+  return out;
 }
 
 /** A refusal the hook raises on purpose; every other error passes the call through. */
 class Refusal extends Error {}
 
 /**
- * Builds the hooks. A hook that throws turns the call into a tool error, so
- * only a scheduled refusal propagates; injector failures pass through.
+ * A hook that throws turns the call into a tool error carrying the message,
+ * before or after the tool ran (V-33). Only a scheduled refusal propagates;
+ * injector failures pass the call through. A post-phase fault on a call that
+ * failed by itself is logged as undelivered (D-0048).
  */
-export function hooks(cwd: string, run: Run = nodeRun): Hooks {
-  const pending = new Map<string, Decision>();
+export function hooks(cwd: string, run: Run = nodeRun, dir: (p: string) => boolean = isDirectory): Hooks {
+  const pending = new Map<string, { d: Decision; capability: string }>();
 
   return {
-    async 'tool.execute.before'(input, output) {
+    async before(e) {
       let d: Decision;
+      let capability: string | null;
       try {
-        const capability = capabilityOf(input.tool);
+        const paths = pathsOf(e.input, cwd);
+        capability = capabilityOf(e.tool, paths, dir);
         if (!capability) return;
-        d = JSON.parse(
-          await run([], JSON.stringify({ tool_name: input.tool, capability, args: output.args, paths: pathsOf(output.args, cwd) })),
-        ) as Decision;
+        d = JSON.parse(await run([], JSON.stringify({ tool_name: e.tool, capability, args: e.input, paths }))) as Decision;
       } catch {
         return;
       }
       if (!d.apply) return;
       if (d.phase === 'pre') throw new Refusal(d.text ?? '');
-      pending.set(input.callID, d);
+      pending.set(e.id, { d, capability });
     },
 
-    async 'tool.execute.after'(input, output) {
-      const d = pending.get(input.callID);
-      if (!d) return;
-      pending.delete(input.callID);
+    async after(e) {
+      const p = pending.get(e.id);
+      if (!p) return;
+      pending.delete(e.id);
+      const { d, capability } = p;
+      if (e.status === 'error') {
+        if (d.post) {
+          await run(['--undelivered'], JSON.stringify({ post: d.post, tool_name: e.tool, capability, reason: 'failed-call' })).catch(
+            () => {},
+          );
+        }
+        return;
+      }
       if (d.type === 'falsefail') throw new Refusal(d.text ?? '');
       if (!d.post) return;
       try {
-        const res = JSON.parse(await run(['--apply'], JSON.stringify({ post: d.post, output: output.output }))) as { output: string };
-        output.output = res.output;
+        const res = JSON.parse(await run(['--apply'], JSON.stringify({ post: d.post, output: textOf(e.result.content) }))) as {
+          output: string;
+        };
+        // `content` is what the model receives; the structured `output` would
+        // still carry the real data to clients that render it.
+        e.result = { ...e.result, output: undefined, content: [{ type: 'text', text: res.output }] };
       } catch {
-        // Leave the real output in place.
+        // Leave the real result in place.
       }
     },
   };

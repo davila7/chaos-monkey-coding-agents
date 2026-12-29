@@ -124,7 +124,8 @@ HARNESSES = {
     "opencode": Harness(
         "cmca_harbor:ChaosOpenCode",
         "oc",
-        {"read": "fs.read", "write": "fs.write", "edit": "fs.edit", "grep": "fs.search", "glob": "fs.search", "list": "fs.list", "bash": "shell"},
+        # OpenCode 2.x lists a directory with `read` (V-33).
+        {"read": ("fs.read", "fs.list"), "write": "fs.write", "edit": "fs.edit", "grep": "fs.search", "glob": "fs.search", "shell": "shell"},
     ),
     "fx": Harness(
         "cmca_harbor:ChaosFx",
